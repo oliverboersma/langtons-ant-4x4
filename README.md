@@ -16,3 +16,7 @@ cd lean && lake build                          # full Lean proof, about 3 min on
 ```
 
 Requires Lean 4 v4.36.0 (via `elan`); the Lean project has no Mathlib dependency.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
