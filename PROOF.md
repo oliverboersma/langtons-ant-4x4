@@ -130,6 +130,8 @@ The proof combines three parts:
 * a hash-set checker, proved sound against a plain infinite-grid spec;
 * translation and rotation symmetry.
 
+**Exact worst case (`Ant.langton_4x4_bound`, `Ant.langton_4x4_sharp`).** Every such configuration is on the highway after 152,597 moves, and one configuration is not on a periodic highway of any period after 152,596 moves. So 152,597 is the exact maximum onset over the whole family, about 15 times the blank grid's 9,977.
+
 The 16 exhaustive computations (about 4.4 billion moves) run under `native_decide`, so the trusted base includes Lean's compiler. Everything else uses only Lean's standard axioms. An independent C sweep (`sweep/sweep.c`) agrees on all 1,048,576 computed cases. The longest certificate time is 152,984 moves and the mean is 4,206. See `lean/README.md`. I found no published exhaustive small-box result, but my search was limited and arXiv was blocked.
 
 ## 7. Still open from the handoff

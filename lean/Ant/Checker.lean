@@ -103,18 +103,21 @@ theorem fval_add_diag {v : Point} (hv : Diagonal v) (p : Point) :
   simp only [fval, add]
   rcases h1 with h1 | h1 <;> rcases h2 with h2 | h2 <;> rw [h1, h2] <;> omega
 
+/-- What a successful certificate check gives, with the drift `v` made explicit. -/
 theorem certAt_sound (c : IState) (h : certAt c (irun 104 c) (trace 104 c) = true) :
-    ∃ T v, Diagonal v ∧ StandardHighwayFrom c.toState T v := by
+    Diagonal (sub (irun 104 c).pos c.pos) ∧
+    HighwayFrom c.toState 0 104 (sub (irun 104 c).pos c.pos) ∧
+    ∃ T, StandardHighwayFrom c.toState T (sub (irun 104 c).pos c.pos) := by
   -- Treat the simulated period as opaque data from here on.
   have hirun := irun_toState 104 c
   have htr := trace_getElem? 104 c
-  generalize irun 104 c = c' at h hirun
+  generalize irun 104 c = c' at h hirun ⊢
   generalize trace 104 c = tr at h htr
   simp only [certAt, matchesStd, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.any_eq_true,
     Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨hdiag, hdir⟩, hvis⟩, hafter⟩, hbefore⟩, ⟨sh, hsh, hmatch⟩⟩ := h
   have hv := diagonal_of_diagB hdiag
-  generalize hvdef : sub c'.pos c.pos = v at hv hvis hafter hbefore
+  generalize hvdef : sub c'.pos c.pos = v at hv hvis hafter hbefore ⊢
   generalize List.foldl _ _ tr = L at hvis hafter hbefore
   have cert : Certificate c.toState 104 v (fun p => L ≤ fval v p) := by
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
@@ -145,7 +148,7 @@ theorem certAt_sound (c : IState) (h : certAt c (irun 104 c) (trace 104 c) = tru
     intro i hi
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, htr i hi]
     rfl
-  refine ⟨(104 - sh) % 104, v, hv, hw.mono (Nat.zero_le _), fun k => ?_⟩
+  refine ⟨hv, hw, (104 - sh) % 104, hw.mono (Nat.zero_le _), fun k => ?_⟩
   have hsh' := List.mem_range.mp hsh
   have hlt := Nat.mod_lt ((104 - sh) % 104 + k) (by decide : 0 < 104)
   rw [readColor_mod' hper, hread _ hlt, hmatch _ (List.mem_range.mpr hlt)]
@@ -154,32 +157,115 @@ theorem certAt_sound (c : IState) (h : certAt c (irun 104 c) (trace 104 c) = tru
 
 /-! ## Search -/
 
-/-- Try the certificate every 104 moves, for at most `fuel` periods. -/
-def search : Nat → IState → Bool
-  | 0, _ => false
-  | fuel + 1, c =>
-    let c' := irun 104 c
-    if diagB (sub c'.pos c.pos) && c'.dir == c.dir then
-      if certAt c c' (trace 104 c) then true else search fuel c'
-    else search fuel c'
+theorem irun_add (m n : Nat) (c : IState) : irun (m + n) c = irun m (irun n c) := by
+  induction n generalizing c with
+  | zero => rfl
+  | succ n ih => show irun (m + n) (istep c) = irun m (irun n (istep c)); exact ih _
 
-theorem search_sound (fuel : Nat) (c : IState) (h : search fuel c = true) :
-    ∃ T v, Diagonal v ∧ StandardHighwayFrom c.toState T v := by
-  induction fuel generalizing c with
-  | zero => simp [search] at h
+/-- The first time `t + 104 k` (`k < fuel`) at which the certificate holds, if any. -/
+def searchT : Nat → Nat → IState → Option Nat
+  | 0, _, _ => none
+  | fuel + 1, t, c =>
+    let c' := irun 104 c
+    if diagB (sub c'.pos c.pos) && c'.dir == c.dir && certAt c c' (trace 104 c) then some t
+    else searchT fuel (t + 104) c'
+
+theorem searchT_sound (fuel t : Nat) (c : IState) (T : Nat) (h : searchT fuel t c = some T) :
+    ∃ m, T = t + m ∧ certAt (irun m c) (irun 104 (irun m c)) (trace 104 (irun m c)) = true := by
+  induction fuel generalizing t c with
+  | zero => simp [searchT] at h
   | succ fuel ih =>
-    have next : search fuel (irun 104 c) = true →
-        ∃ T v, Diagonal v ∧ StandardHighwayFrom c.toState T v := by
-      intro hs
-      obtain ⟨T, v, hv, hst⟩ := ih _ hs
-      rw [irun_toState] at hst
-      exact ⟨104 + T, v, hv, hst.of_run⟩
-    simp only [search] at h
+    simp only [searchT] at h
     split at h
-    · split at h
-      · rename_i hcert; exact certAt_sound c hcert
-      · exact next h
-    · exact next h
+    · rename_i hc
+      simp only [Bool.and_eq_true] at hc
+      simp only [Option.some.injEq] at h
+      exact ⟨0, by omega, hc.2⟩
+    · obtain ⟨m, hm, hcert⟩ := ih _ _ h
+      refine ⟨m + 104, by omega, ?_⟩
+      rw [irun_add]; exact hcert
+
+/-- Positions and headings during the next `n` moves. -/
+def traceSD : Nat → IState → List (Point × Dir)
+  | 0, _ => []
+  | n + 1, c => (c.pos, c.dir) :: traceSD n (istep c)
+
+theorem traceSD_getElem? (n : Nat) (c : IState) (i : Nat) (hi : i < n) :
+    (traceSD n c)[i]? = some ((run c.toState i).pos, (run c.toState i).dir) := by
+  induction n generalizing c i with
+  | zero => omega
+  | succ n ih =>
+    cases i with
+    | zero => rfl
+    | succ i =>
+      simp only [traceSD, List.getElem?_cons_succ]
+      rw [ih (istep c) i (by omega), istep_toState, run_succ']
+
+def stepsMatch (v : Point) (a b : Option (Point × Dir)) : Bool :=
+  match a, b with
+  | some (p, d), some (p', d') => p' == add p v && d' == d
+  | _, _ => false
+
+/-- `S(i + 104) = S(i) + v` for every `i ≤ m`, read off a trace. -/
+def periodicUpTo (m : Nat) (v : Point) (tr : List (Point × Dir)) : Bool :=
+  (List.range (m + 1)).all fun i => stepsMatch v tr[i]? tr[i + 104]?
+
+theorem periodicUpTo_sound (m : Nat) (v : Point) (c : IState)
+    (h : periodicUpTo m v (traceSD (m + 105) c) = true) (i : Nat) (hi : i ≤ m) :
+    (run c.toState (i + 104)).pos = add (run c.toState i).pos v ∧
+    (run c.toState (i + 104)).dir = (run c.toState i).dir := by
+  simp only [periodicUpTo, List.all_eq_true, List.mem_range] at h
+  have := h i (by omega)
+  rw [traceSD_getElem? _ _ _ (by omega), traceSD_getElem? _ _ _ (by omega)] at this
+  simp only [stepsMatch, Bool.and_eq_true, beq_iff_eq] at this
+  exact this
+
+/-- 2000 periods = 208,000 moves; the longest case needs 152,984. -/
+def FUEL : Nat := 2000
+
+/-- Every configuration in a 4×4 square is on the highway after this many moves (`Box4.lean`). -/
+def NBOUND : Nat := 152597
+
+/-- One starting configuration: find the certificate time `T`; if `T > NBOUND`, also check
+`S(n + 104) = S(n) + v` directly for `NBOUND ≤ n ≤ T`. -/
+def checkCase (c : IState) : Bool :=
+  match searchT FUEL 0 c with
+  | none => false
+  | some T =>
+    decide (T ≤ NBOUND) ||
+      (let cT := irun T c
+       periodicUpTo (T - NBOUND) (sub (irun 104 cT).pos cT.pos)
+         (traceSD (T - NBOUND + 105) (irun NBOUND c)))
+
+structure CaseResult (s : State) : Prop where
+  std : ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+  bound : ∃ v, Diagonal v ∧ HighwayFrom s NBOUND 104 v
+
+theorem checkCase_sound (c : IState) (h : checkCase c = true) : CaseResult c.toState := by
+  unfold checkCase at h
+  split at h
+  · simp at h
+  · rename_i T hT
+    obtain ⟨m, hTm, hcert⟩ := searchT_sound _ _ _ _ hT
+    subst hTm
+    simp only [Nat.zero_add] at h
+    obtain ⟨hv, hw, T', hstd⟩ := certAt_sound _ hcert
+    rw [irun_toState] at hw hstd
+    have hw' := hw.of_run
+    rw [Nat.add_zero] at hw'
+    refine ⟨⟨m + T', _, hv, hstd.of_run⟩, ⟨_, hv, ?_⟩⟩
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+    rcases h with hle | hper
+    · exact hw'.mono hle
+    · intro n hn
+      by_cases hnm : m ≤ n
+      · exact hw' n hnm
+      · have hpm := periodicUpTo_sound _ _ _ hper (n - NBOUND) (by omega)
+        rw [irun_toState, ← run_add, ← run_add] at hpm
+        have e1 : NBOUND + (n - NBOUND + 104) = n + 104 := by omega
+        have e2 : NBOUND + (n - NBOUND) = n := by omega
+        rw [e1, e2] at hpm
+        exact hpm
 
 /-! ## Enumerating the 4×4 square -/
 
@@ -240,10 +326,7 @@ theorem allLists_sound (n : Nat) (p : List Bool → Bool) (h : allLists n p = tr
     | false :: l, hl => exact ih _ h.1 l (by simpa using hl)
     | true :: l, hl => exact ih _ h.2 l (by simpa using hl)
 
-/-- 2000 periods = 208,000 moves; the longest case needs 152,984. -/
-def FUEL : Nat := 2000
-
 /-- Every colouring of the 4×4 square, with the ant on cell `a` facing north. -/
-def checkAnt (a : Nat) : Bool := allLists 16 fun bs => search FUEL (initI a bs)
+def checkAnt (a : Nat) : Bool := allLists 16 fun bs => checkCase (initI a bs)
 
 end Ant

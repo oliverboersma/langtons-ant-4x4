@@ -15,6 +15,7 @@ import Sweep.A12
 import Sweep.A13
 import Sweep.A14
 import Sweep.A15
+import Sweep.Worst
 
 /-!
 # Main theorem
@@ -52,7 +53,41 @@ time `T` on the ant runs the standard period-104 highway, moving by `v = (±2, �
 theorem langton_4x4 (s : State) (x0 y0 : Int) (hant : InSquare x0 y0 s.pos)
     (hblack : ∀ q, s.board q = true → InSquare x0 y0 q) :
     ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v :=
-  fits4_all checkAnt_all s x0 y0 hant hblack
+  (fits4_all checkAnt_all s x0 y0 hant hblack).std
+
+/-- **Uniform bound.** Every configuration in a 4×4 square is on the highway after 152,597 moves:
+from then on its position advances by a diagonal `v` and its heading repeats every 104 moves. -/
+theorem langton_4x4_bound (s : State) (x0 y0 : Int) (hant : InSquare x0 y0 s.pos)
+    (hblack : ∀ q, s.board q = true → InSquare x0 y0 q) :
+    ∃ v, Diagonal v ∧ HighwayFrom s 152597 104 v :=
+  (fits4_all checkAnt_all s x0 y0 hant hblack).bound
+
+/-- **Sharpness.** 152,597 cannot be lowered: some configuration in a 4×4 square is not on a
+periodic highway of any period after 152,596 moves. -/
+theorem langton_4x4_sharp :
+    ∃ s : State, (∃ x0 y0, InSquare x0 y0 s.pos ∧ ∀ q, s.board q = true → InSquare x0 y0 q) ∧
+      ∀ P v, 0 < P → ¬ HighwayFrom s 152596 P v := by
+  refine ⟨worst, ⟨-2, 0, worst_fits⟩, fun P v hP h => ?_⟩
+  obtain ⟨u, -, hb⟩ := langton_4x4_bound worst (-2) 0 worst_fits.1 worst_fits.2
+  -- with period P from 152,596 and period 104 from 152,597, the heading after 152,700 moves
+  -- would equal the heading after 152,596 moves, which the computation refutes
+  have hP' : ∀ j, (run worst (152596 + j * P)).dir = (run worst 152596).dir := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      have := (h (152596 + j * P) (by omega)).2
+      rw [Nat.add_mul, Nat.one_mul, ← Nat.add_assoc, this, ih]
+  have h104 : ∀ j, (run worst (152700 + j * 104)).dir = (run worst 152700).dir := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      have := (hb (152700 + j * 104) (by omega)).2
+      rw [Nat.add_mul, Nat.one_mul, ← Nat.add_assoc, this, ih]
+  apply worst_dirs
+  have e : 152700 + (P - 1) * 104 = 152596 + 104 * P := by omega
+  rw [← h104 (P - 1), e, hP' 104]
 
 /-- The all-white grid, as a special case. -/
 def blank : State := { board := fun _ => false, pos := (0, 0), dir := .N }

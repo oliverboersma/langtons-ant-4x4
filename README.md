@@ -2,10 +2,10 @@
 
 | Path | What it is |
 |---|---|
-| [`lean/`](lean/README.md) | **Lean 4 proof:** every configuration in which the ant and all black cells fit in a 4×4 square eventually builds the standard period-104 highway (`Ant.langton_4x4`). That is 4,194,304 configurations up to translation. The checker logic and the symmetries are kernel-checked, and the 16 exhaustive computations use `native_decide`. |
+| [`lean/`](lean/README.md) | **Lean 4 proof:** every configuration in which the ant and all black cells fit in a 4×4 square eventually builds the standard period-104 highway (`Ant.langton_4x4`). That is 4,194,304 configurations up to translation. It also proves that all of them are on the highway within **152,597 moves**, and that this bound is exact (`langton_4x4_bound`, `langton_4x4_sharp`). The checker logic and the symmetries are kernel-checked, and the 16 exhaustive computations use `native_decide`. |
 | [`PROOF.md`](PROOF.md) | Write-up covering the blank-grid highway certificate and its exact onset (the ant is on the highway after n moves iff n ≥ 9,977), a short proof of unboundedness for arbitrary boards, prior work, and what is new. |
 | `highway_proof.py`, `crosscheck.c` | Python checker for the blank-grid certificate, and an independent C re-check. |
-| `sweep/sweep.c` | Fast C sweep over all 1,048,576 computed 4×4 cases (heading north). It agrees with the Lean computation. |
+| `sweep/sweep.c` | Fast C sweep over all 1,048,576 computed 4×4 cases (heading north): certificate time and exact onset for each case. It agrees with the Lean computation. |
 
 ## Quick start
 

@@ -1,19 +1,29 @@
-# Langton's ant: every configuration that fits in a 4×4 square builds the highway
+# Langton's ant: every configuration that fits in a 4×4 square builds the highway, within exactly 152,597 moves
 
-Lean 4 (v4.36.0, core only, no Mathlib). Main theorem, in `Box4.lean`:
+Lean 4 (v4.36.0, core only, no Mathlib). Main theorems, in `Box4.lean`:
 
 ```lean
 theorem Ant.langton_4x4 (s : State) (x0 y0 : Int) (hant : InSquare x0 y0 s.pos)
     (hblack : ∀ q, s.board q = true → InSquare x0 y0 q) :
     ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+
+theorem Ant.langton_4x4_bound (s : State) (x0 y0 : Int) (hant : InSquare x0 y0 s.pos)
+    (hblack : ∀ q, s.board q = true → InSquare x0 y0 q) :
+    ∃ v, Diagonal v ∧ HighwayFrom s 152597 104 v
+
+theorem Ant.langton_4x4_sharp :
+    ∃ s : State, (∃ x0 y0, InSquare x0 y0 s.pos ∧ ∀ q, s.board q = true → InSquare x0 y0 q) ∧
+      ∀ P v, 0 < P → ¬ HighwayFrom s 152596 P v
 ```
 
-**In words.** Take any configuration in which the ant and all black cells lie inside one 4×4 square, with any position and heading for the ant. Then from some time T on, the ant runs the standard highway forever. Its heading repeats every 104 moves, it moves by (±2, ±2) each period, and the colours it reads are exactly the blank-grid highway word. Up to translation, that is 16 ant cells × 4 headings × 2^16 colourings = 4,194,304 starting configurations. As far as I could find, no exhaustive result like this has been published. The search was limited, and arXiv was not reachable from this session.
+**In words.** Take any configuration in which the ant and all black cells lie inside one 4×4 square, with any position and heading for the ant. Then from some time T on, the ant runs the standard highway forever. Its heading repeats every 104 moves, it moves by (±2, ±2) each period, and the colours it reads are exactly the blank-grid highway word. Up to translation, that is 16 ant cells × 4 headings × 2^16 colourings = 4,194,304 starting configurations.
+
+**The exact worst case (a "busy beaver" for the 4×4 square).** Every one of these configurations is already on the highway after **152,597** moves: from then on, the state after n + 104 moves is the state after n moves shifted by a diagonal v. This bound is sharp. For one configuration (`Sweep/Worst.lean`, pictured below), the ant is not on a periodic highway of *any* period after 152,596 moves. For comparison, the blank grid needs 9,977 moves. As far as I could find, no exhaustive result like this has been published. The search was limited, and arXiv was not reachable from this session.
 
 ## What you have to trust
 
 * **The statement: `Ant/Spec.lean`, about 100 lines with no proofs.** It defines the rule on a genuinely infinite grid (`Point → Bool`), `run`, `HighwayFrom`, `StandardHighwayFrom` and `InSquare`. Read this file to decide whether the theorem says what you think.
-* **The computation.** The 16 modules in `Sweep/` prove `checkAnt a = true` by `native_decide`: about 4.4 billion simulated moves in total, which is far beyond what Lean's kernel can evaluate. `#print axioms Ant.langton_4x4` lists `propext`, `Classical.choice`, `Quot.sound` and 16 `Ant.checkAnt_*._native.native_decide` axioms. So the trusted base includes the Lean compiler and runtime, including `Std.HashSet`. It does **not** include the checker's logic: that is proved.
+* **The computation.** The 16 modules `Sweep/A00`–`A15` prove `checkAnt a = true` by `native_decide`: about 4.4 billion simulated moves in total, which is far beyond what Lean's kernel can evaluate. `Sweep/Worst.lean` runs one more simulation of 152,700 moves for the sharpness witness. `#print axioms` lists `propext`, `Classical.choice`, `Quot.sound` and the `native_decide` axioms: 16 for `langton_4x4` and `langton_4x4_bound`, 17 for `langton_4x4_sharp`. So the trusted base includes the Lean compiler and runtime, including `Std.HashSet`. It does **not** include the checker's logic: that is proved.
 * Everything else is kernel-checked using only the three standard axioms:
   * the certificate theorem (`Ant/Certificate.lean`);
   * the checker's soundness (`Ant/Checker.lean`, `search_sound`: if `search` returns `true`, the spec-level ant builds the standard highway);
@@ -29,6 +39,7 @@ theorem Ant.langton_4x4 (s : State) (x0 y0 : Int) (hant : InSquare x0 y0 s.pos)
    Then every later period is the first one translated. This holds for arbitrary, even infinite, boards. It is the induction from `../PROOF.md` §2.
 2. **Checker (`Checker.lean`).** This simulates the ant with a hash set of black cells and tests the certificate every 104 moves. H is the half-plane {p : ⟨p,v⟩ ≥ L}. The checker also checks that the 104 colours read are a cyclic shift of `stdWord`. `checkAnt a` runs this for all 2^16 colourings with the ant on cell `a` of the square, at the origin, facing north. The search allows up to 208,000 moves per case.
 3. **Reduction (`Square.lean`).** Translate the ant to the origin and rotate its heading to north. These symmetries are proved, not assumed.
+4. **Sharpness (`Box4.lean`).** Suppose the worst configuration were on a highway of period P from 152,596. Together with period 104 from 152,597, that would force the heading after 152,700 moves to equal the heading after 152,596 moves. The `Worst.lean` computation shows they differ.
 
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 
@@ -44,7 +55,7 @@ Over the 1,048,576 computed cases (heading north):
 | 50,000–100,000 | 1,560 |
 | ≥ 100,000 | 31 |
 
-The mean is 4,206 moves. The longest is 152,984 moves (certificate times are multiples of 104). One of the two slowest starts is shown below, with y up, `#` black, `.` white, and the ant `A` on a white cell, facing north:
+The mean is 4,206 moves. The longest is 152,984 moves (certificate times are multiples of 104). The exact onsets (the least n after which the motion is periodic) are slightly earlier. The maximum is **152,597**, and the runner-up is 152,596 (ant on cell 15, mask 12073). The slowest start is shown below, with y up, `#` black, `.` white, and the ant `A` on a white cell, facing north:
 
 ```
 # . # .

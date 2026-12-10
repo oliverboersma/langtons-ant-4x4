@@ -25,15 +25,18 @@ theorem readColor_shift (w : Point) (s : State) (n : Nat) :
   unfold readColor
   rw [run_shift, shift_board, shift_pos, sub_add_cancel']
 
+theorem HighwayFrom.of_shift {s : State} {w : Point} {T P : Nat} {v : Point}
+    (h : HighwayFrom (shift w s) T P v) : HighwayFrom s T P v := by
+  intro n hn
+  obtain ⟨h1, h2⟩ := h n hn
+  rw [run_shift, run_shift, shift_pos, shift_pos] at h1
+  rw [run_shift, run_shift, shift_dir, shift_dir] at h2
+  refine ⟨add_left_cancel' (v := w) ?_, h2⟩
+  rw [h1, add_right_comm']
+
 theorem StandardHighwayFrom.of_shift {s : State} {w : Point} {T : Nat} {v : Point}
-    (h : StandardHighwayFrom (shift w s) T v) : StandardHighwayFrom s T v := by
-  refine ⟨fun n hn => ?_, fun k => ?_⟩
-  · obtain ⟨h1, h2⟩ := h.1 n hn
-    rw [run_shift, run_shift, shift_pos, shift_pos] at h1
-    rw [run_shift, run_shift, shift_dir, shift_dir] at h2
-    refine ⟨add_left_cancel' (v := w) ?_, h2⟩
-    rw [h1, add_right_comm']
-  · rw [← readColor_shift w]; exact h.2 k
+    (h : StandardHighwayFrom (shift w s) T v) : StandardHighwayFrom s T v :=
+  ⟨h.1.of_shift, fun k => by rw [← readColor_shift w]; exact h.2 k⟩
 
 /-! ## Rotation by 90° (counterclockwise) -/
 
@@ -89,20 +92,33 @@ theorem readColor_rotS (s : State) (n : Nat) : readColor (rotS s) n = readColor 
 theorem Dir.left_inj {a b : Dir} (h : a.left = b.left) : a = b := by
   cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
 
+theorem HighwayFrom.of_rotS {s : State} {T P : Nat} {v : Point}
+    (h : HighwayFrom (rotS s) T P v) : HighwayFrom s T P (rotInv v) := by
+  intro n hn
+  obtain ⟨h1, h2⟩ := h n hn
+  rw [run_rotS, run_rotS, rotS_pos, rotS_pos] at h1
+  rw [run_rotS, run_rotS, rotS_dir, rotS_dir] at h2
+  refine ⟨?_, Dir.left_inj h2⟩
+  rw [← rotInv_rot (run s (n + P)).pos, h1, rotInv_add, rotInv_rot]
+
 theorem StandardHighwayFrom.of_rotS {s : State} {T : Nat} {v : Point}
-    (h : StandardHighwayFrom (rotS s) T v) : StandardHighwayFrom s T (rotInv v) := by
-  refine ⟨fun n hn => ?_, fun k => ?_⟩
-  · obtain ⟨h1, h2⟩ := h.1 n hn
-    rw [run_rotS, run_rotS, rotS_pos, rotS_pos] at h1
-    rw [run_rotS, run_rotS, rotS_dir, rotS_dir] at h2
-    refine ⟨?_, Dir.left_inj h2⟩
-    rw [← rotInv_rot (run s (n + 104)).pos, h1, rotInv_add, rotInv_rot]
-  · rw [← readColor_rotS]; exact h.2 k
+    (h : StandardHighwayFrom (rotS s) T v) : StandardHighwayFrom s T (rotInv v) :=
+  ⟨h.1.of_rotS, fun k => by rw [← readColor_rotS]; exact h.2 k⟩
 
 theorem Diagonal.rotInv {v : Point} (h : Diagonal v) : Diagonal (rotInv v) := by
   obtain ⟨h1, h2⟩ := h
   simp only [Diagonal, Ant.rotInv]
   omega
+
+theorem CaseResult.of_shift {s : State} {w : Point} (h : CaseResult (shift w s)) : CaseResult s :=
+  let ⟨T, v, hv, hst⟩ := h.std
+  let ⟨u, hu, hb⟩ := h.bound
+  ⟨⟨T, v, hv, hst.of_shift⟩, ⟨u, hu, hb.of_shift⟩⟩
+
+theorem CaseResult.of_rotS {s : State} (h : CaseResult (rotS s)) : CaseResult s :=
+  let ⟨T, v, hv, hst⟩ := h.std
+  let ⟨u, hu, hb⟩ := h.bound
+  ⟨⟨T, rotInv v, hv.rotInv, hst.of_rotS⟩, ⟨rotInv u, hu.rotInv, hb.of_rotS⟩⟩
 
 /-! ## Cells of the square -/
 
@@ -123,8 +139,7 @@ theorem boxCell_of_inSquare (a : Nat) (q : Point)
 
 /-- The statement, for one state. -/
 def Fits4 (s : State) : Prop :=
-  ∀ x0 y0, InSquare x0 y0 s.pos → (∀ q, s.board q = true → InSquare x0 y0 q) →
-    ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+  ∀ x0 y0, InSquare x0 y0 s.pos → (∀ q, s.board q = true → InSquare x0 y0 q) → CaseResult s
 
 /-- Ant at the origin facing north: this is exactly what `checkAnt` enumerates. -/
 theorem fits4_origin (hall : ∀ a, a < 16 → checkAnt a = true) (s : State)
@@ -140,7 +155,7 @@ theorem fits4_origin (hall : ∀ a, a < 16 → checkAnt a = true) (s : State)
     intro q; simp only [InSquare]; omega
   let bs := (List.range 16).map fun k => s.board (boxCell a k)
   have hs := allLists_sound 16 _ (hall a ha) bs (by simp [bs])
-  obtain ⟨T, v, hv, hst⟩ := search_sound _ _ hs
+  have hres := checkCase_sound _ hs
   have heq : (initI a bs).toState = s := by
     apply State.ext'
     · funext q
@@ -159,8 +174,8 @@ theorem fits4_origin (hall : ∀ a, a < 16 → checkAnt a = true) (s : State)
         exact hq
     · simp only [initI, IState.toState, hpos]
     · simp only [initI, IState.toState, hdir]
-  rw [heq] at hst
-  exact ⟨T, v, hv, hst⟩
+  rw [heq] at hres
+  exact hres
 
 theorem fits4_north (hall : ∀ a, a < 16 → checkAnt a = true) (s : State)
     (hdir : s.dir = .N) : Fits4 s := by
@@ -168,8 +183,7 @@ theorem fits4_north (hall : ∀ a, a < 16 → checkAnt a = true) (s : State)
   let w := sub (0, 0) s.pos
   have h := fits4_origin hall (shift w s) (add_sub_self _ _) hdir
     (x0 + w.1) (y0 + w.2) ?_ ?_
-  · obtain ⟨T, v, hv, hst⟩ := h
-    exact ⟨T, v, hv, hst.of_shift⟩
+  · exact h.of_shift
   · simp only [InSquare, shift, add] at hpos ⊢; omega
   · intro q hq
     have := hblack _ hq
@@ -186,8 +200,7 @@ theorem fits4_of_rotS {s : State} (h : Fits4 (rotS s)) : Fits4 s := by
       rw [← rot_rotInv q]
       simp only [InSquare, rot] at this ⊢
       omega)
-  obtain ⟨T, v, hv, hst⟩ := this
-  exact ⟨T, rotInv v, hv.rotInv, hst.of_rotS⟩
+  exact this.of_rotS
 
 /-- Every configuration in which the ant and all black cells fit in a 4×4 square,
 given the 16 computations. -/
