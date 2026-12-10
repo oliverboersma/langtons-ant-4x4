@@ -1,0 +1,24 @@
+name = "ant"
+version = "0.1.0"
+defaultTargets = ["Ant", "Sweep", "Box4"]
+
+# Proofs and the checker. precompileModules makes `native_decide` run the
+# checker as native code instead of in the interpreter.
+[[lean_lib]]
+name = "Ant"
+precompileModules = true
+
+# Timing harness (not part of the proof).
+[[lean_exe]]
+name = "bench"
+root = "Bench"
+
+# The 16 exhaustive computations, one module per ant cell (built in parallel).
+[[lean_lib]]
+name = "Sweep"
+globs = ["Sweep.+"]
+
+# The main theorem: the reduction plus the 16 computations.
+[[lean_lib]]
+name = "Box4"
+roots = ["Box4"]

@@ -1,1 +1,18 @@
-# langtons-ant-4x4
+# Langton's ant: highway proofs and a 4×4 exhaustive theorem
+
+| Path | What it is |
+|---|---|
+| [`lean/`](lean/README.md) | **Lean 4 proof:** every configuration in which the ant and all black cells fit in a 4×4 square eventually builds the standard period-104 highway (`Ant.langton_4x4`). That is 4,194,304 configurations up to translation. The checker logic and the symmetries are kernel-checked, and the 16 exhaustive computations use `native_decide`. |
+| [`PROOF.md`](PROOF.md) | Write-up covering the blank-grid highway certificate and its exact onset (the ant is on the highway after n moves iff n ≥ 9,977), a short proof of unboundedness for arbitrary boards, prior work, and what is new. |
+| `highway_proof.py`, `crosscheck.c` | Python checker for the blank-grid certificate, and an independent C re-check. |
+| `sweep/sweep.c` | Fast C sweep over all 1,048,576 computed 4×4 cases (heading north). It agrees with the Lean computation. |
+
+## Quick start
+
+```bash
+python3 highway_proof.py                       # blank grid: certificate + onset
+gcc -O2 -o sweep_bin sweep/sweep.c && ./sweep_bin 5 | head   # one ant cell of the 4×4 sweep
+cd lean && lake build                          # full Lean proof, about 3 min on 4 cores
+```
+
+Requires Lean 4 v4.36.0 (via `elan`); the Lean project has no Mathlib dependency.
