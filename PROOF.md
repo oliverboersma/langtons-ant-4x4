@@ -139,7 +139,9 @@ The 16 exhaustive computations (about 4.4 billion moves) run under `native_decid
 * [evanmack45](https://github.com/evanmack45/langtons-ant-highway) (September 2026), [Mira's Ant](https://github.com/prestonericson7-lang/miras-ant) (November 2026) and [To-marigi](https://github.com/To-marigi/langtons-ant-highway) (9 December 2026) ran every colouring of the boxes up to 5×5, or some of them, with the ant at or next to the centre. To-marigi also covered every colouring with at most 6 black cells in the 11×11 box.
 * [whosedreams](https://github.com/elder-plinius/V3R1T4S/pull/613) (October 2026) and Mira's Ant each ran every colouring of a 6×6 box for one ant position near its centre. Together, those two boxes contain the 4×4 squares for 12 of the 16 ant positions, including the one with the slowest start.
 
-So as a search, this result adds the remaining 4 positions. What I have not seen elsewhere is a single statement for the ant anywhere in the square, the exact worst case for that family, and a Lean proof.
+So as a search, this result (10 December 2026) added the remaining 4 positions, along with a Lean proof and the exact worst case for the whole family.
+
+**A later, broader theorem.** On 14 December 2026, [Qunxing](https://github.com/Mutsu-Saki-841/Langton-Highway) published a Lean proof that every black set that fits in a 4×4 square leads to the highway, however far the square is from the ant. Like this one, it uses native evaluation. It includes the statement of `Ant.langton_4x4` as the case where the ant is inside the square. Qunxing cites this result for the exact worst case with the ant inside the square, and reports an independent computation with the same value, 152,597.
 
 ## 7. Still open
 
