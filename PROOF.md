@@ -8,13 +8,14 @@ Files in this folder:
 | `crosscheck.c` | A separately written C implementation that uses an array grid. It reproduces every number below. |
 | `PROOF.md` | This document. |
 
-Conventions are the same as the original `ant.py`. x grows to the right and y grows **downward**. The ant starts at (0,0) facing up. On a white cell it turns right; on a black cell it turns left. Then it flips the cell and moves forward. **S_n** = (x, y, heading) is the state after *n* moves, where the heading is the direction of move *n*.
+Conventions: x grows to the right and y grows **downward**. The ant starts at (0,0) facing up. On a white cell it turns right; on a black cell it turns left. Then it flips the cell and moves forward. **S_n** = (x, y, heading) is the state after *n* moves, where the heading is the direction of move *n*.
 
 ## 0. Prior work: §1–§5 are not new mathematics
 
 * **The onset, 9,977:** already known. OEIS [A126978](https://oeis.org/A126978) lists "9977th iteration" as the start of the highway, credited to J. Propp. Some FAQs say "the 9,978th step", which is the turn-counting convention in §1.
 * **"Once the highway forms, it lasts forever":** described as proven in the folklore. The certificate in §2 is the standard way to make that rigorous, written out explicitly here.
 * **"The conjecture implies decidability for finite starts" (§4):** stated by Gajardo–Moreira–Goles themselves.
+* **The highway conjecture is false.** On 16 December 2026, after the first version of this document, Benjamin Gundersen published a finite start with 741 black cells from which the ant never builds a highway ([code and Lean proof](https://github.com/404RubberDuck/langton-ant)). Peiyuan Cai has since found one with [12](https://github.com/Peiyuan-Cai/langton-ant-spiral-12). §4 has been updated to match. The theorems in §1, §5 and §6 are not affected.
 * **Unboundedness (§5):** Bunimovich–Troubetzkoy (1992). §5 is a reconstruction of the known proof.
 
 A machine-checked version exists too. [Aether-254/langtonsant](https://github.com/Aether-254/langtonsant) (Lean 4 v4.36, no Mathlib, kernel-checked with `decide +kernel`) contains the following:
@@ -28,7 +29,7 @@ Its notes also report that Gajardo–Moreira–Goles explicitly separate the fin
 
 **Theorem (blank grid).** Start the ant on an all-white grid. For every n ≥ 9,977, S_{n+104} = S_n + (−2, +2), with the same heading. This fails at n = 9,976. So the ant is on the highway after *n* moves exactly when n ≥ 9,977, and it stays there forever.
 
-**The off-by-one, settled.** `ant.py` reported index 9976, which is S_9977, because `hist[t]` = S_{t+1}. The handoff was right and the chat's "exactly step 9,976" was off by one. There are three equivalent ways to say it:
+**The off-by-one, settled.** Different sources quote 9,976, 9,977 or 9,978 for the onset. There are three equivalent ways to say it:
 
 * The ant is on the highway after 9,977 moves, but not after 9,976. At n = 9,976 the position already matches; the heading doesn't. Move 9,976 goes *up* and move 10,080 goes *down*.
 * Move directions repeat with period 104 from move 9,977 on.
@@ -40,9 +41,9 @@ Other facts, all reproduced by both implementations:
 
 | Fact | Value |
 |---|---|
-| Ant after 9,976 moves | (−14, −10), facing up, 716 black cells *(matches the handoff)* |
+| Ant after 9,976 moves | (−14, −10), facing up, 716 black cells |
 | Ant after 9,977 moves (onset) | (−15, −10), facing left, 715 black cells |
-| Ant positions before the onset | x ∈ [−19, 29], y ∈ [−22, 22] *(matches the handoff)* |
+| Ant positions before the onset | x ∈ [−19, 29], y ∈ [−22, 22] |
 | Displacement per period | (−2, +2): down-left in these coordinates |
 | Minimal period of the move sequence | 104 (not 52, 26, 13, …) |
 | Earliest time at which the certificate holds | T = 10,414 (see §3) |
@@ -52,7 +53,7 @@ One period of turns (moves 9,978–10,081):
 
 ## 2. The certificate and why it is a proof
 
-The old script checked the ant's motion for 12,000 steps. That is evidence, not a proof. What makes it a proof is showing that the *colors* the ant reads in each period are a translated copy of the colors it read in the previous period. Here is a finite check that implies this forever.
+Checking the ant's motion for, say, 12,000 steps is evidence, not a proof. What makes it a proof is showing that the *colors* the ant reads in each period are a translated copy of the colors it read in the previous period. Here is a finite check that implies this forever.
 
 **Data at a time T.** B_T is the finite set of black cells at time T. Run P more steps and record:
 
@@ -75,11 +76,11 @@ Condition (C0), that the ant stays inside H_0 during [T, T+P), holds by the choi
 
 (I_0) is trivial. Assume (I_k). During one period the ant's moves depend only on the ant's state and on the colors of the cells it reads. Within the period it changes those colors itself, but the same way in both cases. By an inner induction on the steps of the period, the period starting at t_k is period 0 translated by kv: whenever the ant stands on a cell, it is a cell of (period-0 cells) + kv ⊆ H_0 + kv = H_k, and the color there matches. So the ant arrives at S_T + (k+1)v with the right heading. Every cell c ∈ H_k then satisfies C_{k+1}(c) = C_1(c − kv): cells the ant visited were flipped the same number of times, and cells it didn't visit kept their (I_k) value. Now take c ∈ H_{k+1} ⊆ H_k. Then c − kv ∈ H_1, so by (C2), C_1(c − kv) = C_0(c − (k+1)v). That is (I_{k+1}). ∎
 
-(C2) does the job of the handoff's two separate conditions, "the window around the ant repeats" and "the highway moves into fresh white cells". H_0 contains everything at or ahead of the ant's backward reach. That includes the untouched white region ahead and the highway's own trail behind. (C2) checks all of it at once.
+(C2) covers two conditions that are often stated separately: "the window around the ant repeats" and "the highway moves into fresh white cells". H_0 contains everything at or ahead of the ant's backward reach. That includes the untouched white region ahead and the highway's own trail behind. (C2) checks all of it at once.
 
 **Blank-grid instance:** T = 10,414, ant at (−23, −1) facing down, P = 104, v = (−2, 2), L = 44 (the ant's own f value), f(v) = 8. Of the 766 black cells, 21 lie in H_0, all of them highway trail. (C1) and (C2) hold. The C program checks (C2) cell by cell over its whole 400×400 array and finds 0 mismatches.
 
-**Getting from T = 10,414 back to 9,977:** the lemma gives S_{n+104} = S_n + v for all n ≥ 10,414. For 9,977 ≤ n < 10,414 the script checks the equality directly by exact simulation, and it fails at n = 9,976. A finite simulation is exact, so the theorem is fully proved, conditional only on the correctness of these roughly 100 lines of code. The independent C implementation is there to reduce that risk. A Lean formalization would remove it (see §6).
+**Getting from T = 10,414 back to 9,977:** the lemma gives S_{n+104} = S_n + v for all n ≥ 10,414. For 9,977 ≤ n < 10,414 the script checks the equality directly by exact simulation, and it fails at n = 9,976. A finite simulation is exact, so the theorem is fully proved, conditional only on the correctness of these roughly 100 lines of code. The independent C implementation is there to reduce that risk. A Lean formalization would remove it (see §7).
 
 ## 3. Why the certificate first holds at 10,414, not 9,977
 
@@ -96,14 +97,14 @@ All of them are cells the chaotic phase had touched (except 1 of the 129 at T = 
 
 ## 4. The certificate works for any finite start
 
-The checker is not specific to the blank grid. A scratch run on 12 random patterns in 3×3 to 6×6 boxes certified the highway every time, at T between about 500 and 5,000, in all four diagonal directions.
+The checker is not specific to the blank grid. A test on 12 random patterns in 3×3 to 6×6 boxes certified the highway every time, at T between about 500 and 5,000, in all four diagonal directions.
 
 It also never misses a highway. Suppose a finite start eventually moves periodically with period P and displacement v. The initial black cells and the chaotic phase occupy a bounded region. H_0 moves away from that region at a linear rate. Once H_0 no longer meets it, every cell in H_0 started white and has been touched only by the periodic motion. Then (C2) holds automatically.
 
 So "simulate, and test the certificate every so often" is a procedure that halts *exactly* when the ant builds a highway. Two consequences:
 
-1. **The highway conjecture is equivalent to this procedure halting on every finite starting pattern.** That is the precise sense in which the conjecture is "Collatz-like": it says a search halts on every input.
-2. **If the conjecture is true, then "does the ant ever visit cell c?" is decidable for finite configurations.** Run the procedure until the certificate holds. After that, the future is an explicit translate of one period, so it's a finite check whether c ever appears. So any *undecidability* or Turing-universality result for Langton's ant must use **infinite** configurations, or else it would refute the conjecture. Gajardo–Moreira–Goles say this themselves: under the conjecture, any problem whose input is a finite-support configuration is decidable. Their circuit construction and its P-hardness don't conflict with decidability, so those may well use finite configurations. I couldn't open the paper to confirm which (see §6).
+1. **The highway conjecture was equivalent to this procedure halting on every finite starting pattern.** That was the precise sense in which it was "Collatz-like": it said a search halts on every input. The conjecture is now known to be false (see §0), so there are finite starts on which the procedure runs forever.
+2. **For starts that do reach the highway, "does the ant ever visit cell c?" can be settled by a finite computation.** Run the procedure until the certificate holds. After that, the future is an explicit translate of one period, so it's a finite check whether c ever appears. Had the conjecture been true, this would have made the question decidable for every finite start, as Gajardo–Moreira–Goles point out. Now that it is false, this argument no longer rules out undecidability for finite starts. In their paper ([arXiv nlin/0306022](https://arxiv.org/abs/nlin/0306022)), the P-hardness result uses finite starts, while the universality and undecidability results use infinite, finitely described ones. They leave decidability for finite starts as an open question. It doesn't show undecidability either: the known counterexamples are growing spirals whose behaviour is also fully described.
 
 ## 5. The unboundedness theorem: a short proof, and its scope
 
@@ -117,9 +118,9 @@ This proof is my reconstruction. It is self-contained, and I checked it step by 
    * If c is entered horizontally, the ant always enters it moving right. A white visit sends it down, which is allowed. A black visit sends it up, which is forbidden. By alternation a black visit happens, a contradiction.
    * If c is entered vertically, the ant always enters it moving up, from below. A black visit sends it left, which is allowed. A white visit sends it right, which is forbidden. By alternation a white visit happens, a contradiction. ∎
 
-The proof never uses finiteness of the initial configuration, so the theorem covers infinite configurations too. As the handoff says, it does not imply the highway.
+The proof never uses finiteness of the initial configuration, so the theorem covers infinite configurations too. It does not imply the highway.
 
-**Attribution (only partly verified).** The search snippets I could see agree on the statement. Wikipedia calls it the Cohen–Kong theorem (MathWorld spells it "Cohen–Kung") and cites Bunimovich & Troubetzkoy, "Recurrence properties of Lorentz lattice gas cellular automata", *J. Stat. Phys.* 67 (1992) 289–302. Gale–Propp–Sutherland–Troubetzkoy, "Further travels with my ant" (arXiv math/9501233), contains the sentence "Note that the attribution given there is incorrect; the proof actually first appeared in [3]." I couldn't see what [1] and [3] refer to, because arxiv.org is blocked by this session's network policy.
+**Attribution.** Wikipedia calls it the Cohen–Kong theorem (MathWorld spells it "Cohen–Kung") and cites Bunimovich & Troubetzkoy, "Recurrence properties of Lorentz lattice gas cellular automata", *J. Stat. Phys.* 67 (1992) 289–302. Gale–Propp–Sutherland–Troubetzkoy, "Further travels with my ant" ([arXiv math/9501233](https://arxiv.org/abs/math/9501233)), supports this: it says the attribution in Gale's "The Industrious Ant" (*Math. Intelligencer* 15(2), 1993, 54–58) is incorrect, and that the proof first appeared in the Bunimovich–Troubetzkoy paper.
 
 ## 6. New: a machine-checked 4×4 theorem (`lean/`)
 
@@ -132,13 +133,19 @@ The proof combines three parts:
 
 **Exact worst case (`Ant.langton_4x4_bound`, `Ant.langton_4x4_sharp`).** Every such configuration is on the highway after 152,597 moves, and one configuration is not on a periodic highway of any period after 152,596 moves. So 152,597 is the exact maximum onset over the whole family, about 15 times the blank grid's 9,977.
 
-The 16 exhaustive computations (about 4.4 billion moves) run under `native_decide`, so the trusted base includes Lean's compiler. Everything else uses only Lean's standard axioms. An independent C sweep (`sweep/sweep.c`) agrees on all 1,048,576 computed cases. The longest certificate time is 152,984 moves and the mean is 4,206. See `lean/README.md`. I found no published exhaustive small-box result, but my search was limited and arXiv was blocked.
+The 16 exhaustive computations (about 4.4 billion moves) run under `native_decide`, so the trusted base includes Lean's compiler. Everything else uses only Lean's standard axioms. An independent C sweep (`sweep/sweep.c`) agrees on all 1,048,576 computed cases. The longest certificate time is 152,984 moves and the mean is 4,206. See `lean/README.md`.
 
-## 7. Still open from the handoff
+**Related work.** Several exhaustive small-box searches came before this result. I had not found them when I wrote the first version.
+* [evanmack45](https://github.com/evanmack45/langtons-ant-highway) (September 2026), [Mira's Ant](https://github.com/prestonericson7-lang/miras-ant) (November 2026) and [To-marigi](https://github.com/To-marigi/langtons-ant-highway) (9 December 2026) ran every colouring of the boxes up to 5×5, or some of them, with the ant at or next to the centre. To-marigi also covered every colouring with at most 6 black cells in the 11×11 box.
+* [whosedreams](https://github.com/elder-plinius/V3R1T4S/pull/613) (October 2026) and Mira's Ant each ran every colouring of a 6×6 box for one ant position near its centre. Together, those two boxes contain the 4×4 squares for 12 of the 16 ant positions, including the one with the slowest start.
 
-* **Literature checks** need arxiv.org access. They are: refs [1] and [3] in Gale et al.; finite vs. infinite configurations in Gajardo–Moreira–Goles (Discrete Applied Math. 117 (2002) 41–50, arXiv nlin/0306022); and whether small-box searches already exist. The closest leads from search results are a 2026 MFCS paper on the ant's "escaping time" and "Sideways on the highways" (arXiv 2505.05426). Searching turned up no published exhaustive small-box check of the highway conjecture.
+So as a search, this result adds the remaining 4 positions. What I have not seen elsewhere is a single statement for the ant anywhere in the square, the exact worst case for that family, and a Lean proof.
+
+## 7. Still open
+
+* **Related papers not yet compared with this work:** a 2026 MFCS paper on the ant's "escaping time", and "Sideways on the highways" (arXiv 2505.05426). For small-box searches, see §6.
 * **A Lean formalization of the blank grid alone** already exists (see §0).
-* **Larger boxes.** 5×5 with the ant at the centre is 2^25 ≈ 33.5M cases. That takes about 25 minutes in C on 4 cores, but roughly 10+ hours under Lean's `native_decide` at the current checker speed.
+* **Larger boxes.** 5×5 with the ant anywhere is done in C (see [`box5/`](box5/README.md)): every start reaches the highway, after at most 351,374 moves, and that bound is exact. It is not checked in Lean. The next step would be a Lean proof using the same reduction to first exits, or 6×6 with the ant anywhere, which has about 2,500 times as many cases.
 
 ## How to run
 

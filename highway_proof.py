@@ -3,7 +3,7 @@
 Computer-assisted proof that Langton's ant, started on an all-white grid,
 builds the highway forever, plus the exact step at which the highway starts.
 
-Conventions (same as the original ant.py):
+Conventions:
   * x grows to the right, y grows DOWNWARD; the ant starts at (0, 0) facing up.
   * Headings: 0 = up, 1 = right, 2 = down, 3 = left.
   * On a white cell turn right (d+1), on a black cell turn left (d-1);
@@ -141,7 +141,6 @@ def main():
           f"but move {n0-1} goes {HEADING[a[2]]} while move {n0-1+P} goes {HEADING[b[2]]}.")
     print(f"  Turns (L/R) are periodic from move {n0 + 1} on, because the turn of move m "
           f"depends on the directions of moves m-1 and m.")
-    print(f"  In ant.py's indexing (hist[t] = S_(t+1)) the onset is hist index {n0 - 1}.")
 
     moves = [S[n][2] for n in range(n0, n0 + P)]           # directions of moves n0 .. n0+P-1
     print(f"  minimal period of the move sequence: {minimal_period(moves)}")

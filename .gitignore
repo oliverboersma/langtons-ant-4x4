@@ -3,3 +3,6 @@ __pycache__/
 *.o
 sweep_bin
 crosscheck
+box5/sweep_exit
+box5/slowest
+box5/out/

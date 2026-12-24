@@ -18,7 +18,7 @@ theorem Ant.langton_4x4_sharp :
 
 **In words.** Take any configuration in which the ant and all black cells lie inside one 4×4 square, with any position and heading for the ant. Then from some time T on, the ant runs the standard highway forever. Its heading repeats every 104 moves, it moves by (±2, ±2) each period, and the colours it reads are exactly the blank-grid highway word. Up to translation, that is 16 ant cells × 4 headings × 2^16 colourings = 4,194,304 starting configurations.
 
-**The exact worst case (a "busy beaver" for the 4×4 square).** Every one of these configurations is already on the highway after **152,597** moves: from then on, the state after n + 104 moves is the state after n moves shifted by a diagonal v. This bound is sharp. For one configuration (`Sweep/Worst.lean`, pictured below), the ant is not on a periodic highway of *any* period after 152,596 moves. For comparison, the blank grid needs 9,977 moves. As far as I could find, no exhaustive result like this has been published. The search was limited, and arXiv was not reachable from this session.
+**The exact worst case (a "busy beaver" for the 4×4 square).** Every one of these configurations is already on the highway after **152,597** moves: from then on, the state after n + 104 moves is the state after n moves shifted by a diagonal v. This bound is sharp. For one configuration (`Sweep/Worst.lean`, pictured below), the ant is not on a periodic highway of *any* period after 152,596 moves. For comparison, the blank grid needs 9,977 moves. Earlier exhaustive searches overlap with this result; see [`PROOF.md`](../PROOF.md) §6.
 
 ## What you have to trust
 
