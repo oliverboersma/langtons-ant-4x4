@@ -6,3 +6,5 @@ crosscheck
 box5/sweep_exit
 box5/slowest
 box5/out/
+near/near
+near/out-*/
