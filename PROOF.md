@@ -16,7 +16,7 @@ Conventions: x grows to the right and y grows **downward**. The ant starts at (0
 * **"Once the highway forms, it lasts forever":** described as proven in the folklore. The certificate in §2 is the standard way to make that rigorous, written out explicitly here.
 * **"The conjecture implies decidability for finite starts" (§4):** stated by Gajardo–Moreira–Goles themselves.
 * **The highway conjecture is false.** On 16 December 2026, after the first version of this document, Benjamin Gundersen published a finite start with 741 black cells from which the ant never builds a highway ([code and Lean proof](https://github.com/404RubberDuck/langton-ant)). Peiyuan Cai has since found one with [12](https://github.com/Peiyuan-Cai/langton-ant-spiral-12). §4 has been updated to match. The theorems in §1, §5 and §6 are not affected.
-* **Unboundedness (§5):** Bunimovich–Troubetzkoy (1992). §5 is a reconstruction of the known proof.
+* **Unboundedness (§5):** Bunimovich–Troubetzkoy (1992). §5 is a reconstruction of the known proof. It had also been proved in Lean before this project did so (see the end of §5).
 
 A machine-checked version exists too. [Aether-254/langtonsant](https://github.com/Aether-254/langtonsant) (Lean 4 v4.36, no Mathlib, kernel-checked with `decide +kernel`) contains the following:
 * `blank_highway : HighwayFrom blank 12080 104 (-2, -2)`, the blank-grid highway forever, proved from step 12,080 rather than the sharp 9,977.
@@ -122,6 +122,12 @@ The proof never uses finiteness of the initial configuration, so the theorem cov
 
 **Attribution.** Wikipedia calls it the Cohen–Kong theorem (MathWorld spells it "Cohen–Kung") and cites Bunimovich & Troubetzkoy, "Recurrence properties of Lorentz lattice gas cellular automata", *J. Stat. Phys.* 67 (1992) 289–302. Gale–Propp–Sutherland–Troubetzkoy, "Further travels with my ant" ([arXiv math/9501233](https://arxiv.org/abs/math/9501233)), supports this: it says the attribution in Gale's "The Industrious Ant" (*Math. Intelligencer* 15(2), 1993, 54–58) is incorrect, and that the proof first appeared in the Bunimovich–Troubetzkoy paper.
 
+**In Lean.** `Ant.escapes` in [`lean/Ant/Escape.lean`](lean/Ant/Escape.lean) proves that the ant leaves every finite set of cells, from any state on any board. It uses the same corner argument, written as an induction on the number of cells, and only Lean's three standard axioms. It is not the first Lean proof of the theorem. These came earlier, and none of their code is used here:
+* [Aether-254](https://github.com/Aether-254/langtonsant), `escapes_finite_set` (21 November 2026);
+* [imfinn](https://github.com/imfinn/langton-two-black), `escapeRadius_unbounded` (11 December 2026), with a bound on the time, after Hao Ke's [*An Ant on the Clock*](https://doi.org/10.5281/zenodo.23675963);
+* [Un-Abel-Ian-One](https://github.com/Un-Abel-Ian-One/langtons-ant-lean), `unbounded` (12 December 2026);
+* [Baris Ari](https://github.com/barislabs/langtons-ant-unbounded), `trajectory_unbounded` (24 December 2026).
+
 ## 6. New: a machine-checked 4×4 theorem (`lean/`)
 
 **Theorem (Lean 4, `Ant.langton_4x4`).** Take any configuration in which the ant and all black cells fit in one 4×4 square, with any position and heading. From some time on, the ant runs the standard period-104 highway with drift (±2, ±2). That is 4,194,304 configurations up to translation.
@@ -147,7 +153,7 @@ So as a search, this result (10 December 2026) added the remaining 4 positions, 
 
 * **Related papers not yet compared with this work:** a 2026 MFCS paper on the ant's "escaping time", and "Sideways on the highways" (arXiv 2505.05426). For small-box searches, see §6.
 * **A Lean formalization of the blank grid alone** already exists (see §0).
-* **Larger boxes.** 5×5 with the ant anywhere is done in C (see [`box5/`](box5/README.md)): every start reaches the highway, after at most 351,374 moves, and that bound is exact. It is not checked in Lean. The next step would be a Lean proof using the same reduction to first exits.
+* **Larger boxes.** 5×5 with the ant anywhere is done in C (see [`box5/`](box5/README.md)): every start reaches the highway, after at most 351,374 moves, and that bound is exact. That run is not checked in Lean. The reduction to first exits now is, for squares of every size (`Ant.highway_of_exits` in [`lean/Ant/Escape.lean`](lean/Ant/Escape.lean)). What a Lean proof of 5×5 still needs is the computation: 5 × 2^25 = 167,772,160 exit states.
 * **6×6 with the ant anywhere** has about 2,500 times as many cases, and is under way. Kenichi Osaki's [GPU checker](https://github.com/To-marigi/langton-exit-checker) uses the same reduction, which leaves six exit columns of 2^36 states. He has finished one: all 68,719,476,736 states reach the highway, the slowest 432,430 moves after the exit. He has also [published a plan](https://github.com/To-marigi/langtons-ant-highway/blob/a6e79f7/PREREG_box6_all.md) for all six. Until the other five are done, the 6×6 square is open.
 
 ## How to run

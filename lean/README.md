@@ -41,6 +41,24 @@ theorem Ant.langton_4x4_sharp :
 3. **Reduction (`Square.lean`).** Translate the ant to the origin and rotate its heading to north. These symmetries are proved, not assumed.
 4. **Sharpness (`Box4.lean`).** Suppose the worst configuration were on a highway of period P from 152,596. Together with period 104 from 152,597, that would force the heading after 152,700 moves to equal the heading after 152,596 moves. The `Worst.lean` computation shows they differ.
 
+## Towards larger squares: only first exits matter
+
+`Ant/Escape.lean` is a separate result. The 4×4 theorem doesn't use it.
+
+```lean
+theorem Ant.escapes (s : State) (S : List Point) : ∃ n, (run s n).pos ∉ S
+
+theorem Ant.highway_of_exits (N : Nat) (hexit : ∀ e, ExitState N e → BuildsHighway e)
+    (s : State) (x0 y0 : Int) (hant : InBox N x0 y0 s.pos)
+    (hblack : ∀ q, s.board q = true → InBox N x0 y0 q) : BuildsHighway s
+```
+
+The first says that the ant leaves every finite set of cells, whatever the board. The theorem is old and was proved in Lean before; see [`PROOF.md`](../PROOF.md) §5. The second says that to settle an N×N square, with the ant anywhere in it and facing any way, it is enough to check the states in which the ant has just left through the top: N columns with 2^(N²) colourings each. This is the reduction used by the C search in [`box5/`](../box5/README.md).
+
+Both use only the three standard axioms. **This does not prove the 5×5 result in Lean.** The 167,772,160 exit states of the 5×5 square have been checked only by the C program.
+
+`Ant/Escape.lean` was written with Claude (Anthropic).
+
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 
 Over the 1,048,576 computed cases (heading north):
