@@ -15,6 +15,8 @@ A small JSON file that proves one start of Langton's ant builds the standard hig
 | `T` | The number of moves already made when the certificate starts. Any T from the onset on is valid. |
 | `shift` | How far the ant moves in the next 104 moves: [±2, ±2]. |
 
+The onset is the least `T` from which the square, the direction on arrival and the colour all repeat. "Repeat" means every 104 moves, with the square moved by `shift`. The wording is Bartosz Naskręcki's. The checker compares only the square and the direction, because the colour then repeats too: it decides the next direction.
+
 The exact onset is not stored. The checker works it out.
 
 ## Conventions
