@@ -147,7 +147,8 @@ So as a search, this result (10 December 2026) added the remaining 4 positions, 
 
 * **Related papers not yet compared with this work:** a 2026 MFCS paper on the ant's "escaping time", and "Sideways on the highways" (arXiv 2505.05426). For small-box searches, see §6.
 * **A Lean formalization of the blank grid alone** already exists (see §0).
-* **Larger boxes.** 5×5 with the ant anywhere is done in C (see [`box5/`](box5/README.md)): every start reaches the highway, after at most 351,374 moves, and that bound is exact. It is not checked in Lean. The next step would be a Lean proof using the same reduction to first exits, or 6×6 with the ant anywhere, which has about 2,500 times as many cases.
+* **Larger boxes.** 5×5 with the ant anywhere is done in C (see [`box5/`](box5/README.md)): every start reaches the highway, after at most 351,374 moves, and that bound is exact. It is not checked in Lean. The next step would be a Lean proof using the same reduction to first exits.
+* **6×6 with the ant anywhere** has about 2,500 times as many cases, and is under way. Kenichi Osaki's [GPU checker](https://github.com/To-marigi/langton-exit-checker) uses the same reduction, which leaves six exit columns of 2^36 states. He has finished one: all 68,719,476,736 states reach the highway, the slowest 432,430 moves after the exit. He has also [published a plan](https://github.com/To-marigi/langtons-ant-highway/blob/a6e79f7/PREREG_box6_all.md) for all six. Until the other five are done, the 6×6 square is open.
 
 ## How to run
 

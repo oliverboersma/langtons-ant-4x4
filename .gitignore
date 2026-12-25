@@ -8,3 +8,10 @@ box5/slowest
 box5/out/
 near/near
 near/out-*/
+near/one
+near/one.c
+box5/sweep_box5
+box5/sweep_box5.c
+/entry.txt
+/times.txt
+/onsets.txt
