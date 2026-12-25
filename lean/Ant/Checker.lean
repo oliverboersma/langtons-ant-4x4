@@ -4,11 +4,11 @@ import Ant.Certificate
 /-!
 # An executable checker, proved sound
 
-`search` simulates the ant with a hash set of black cells. Every 104 moves it
-tries the certificate of `Ant.Certificate`. `search_sound` shows that when
-`search` returns `true`, the ant (as defined in `Ant.Spec`) builds the standard
-highway. The computation is then left to `native_decide`; only the computation
-is trusted, not the checker's logic.
+`searchT` simulates the ant with a hash set of black cells. Every 104 moves it
+tries the certificate of `Ant.Certificate`. `searchT_sound` and `certAt_sound`
+show that when `searchT` returns a time, the ant (as defined in `Ant.Spec`)
+builds the standard highway. The computation is then left to `native_decide`;
+only the computation is trusted, not the checker's logic.
 -/
 
 open Std

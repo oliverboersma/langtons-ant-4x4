@@ -26,7 +26,7 @@ theorem Ant.langton_4x4_sharp :
 * **The computation.** The 16 modules `Sweep/A00`–`A15` prove `checkAnt a = true` by `native_decide`: about 4.4 billion simulated moves in total, which is far beyond what Lean's kernel can evaluate. `Sweep/Worst.lean` runs one more simulation of 152,700 moves for the sharpness witness. `#print axioms` lists `propext`, `Classical.choice`, `Quot.sound` and the `native_decide` axioms: 16 for `langton_4x4` and `langton_4x4_bound`, 17 for `langton_4x4_sharp`. So the trusted base includes the Lean compiler and runtime, including `Std.HashSet`. It does **not** include the checker's logic: that is proved.
 * Everything else is kernel-checked using only the three standard axioms:
   * the certificate theorem (`Ant/Certificate.lean`);
-  * the checker's soundness (`Ant/Checker.lean`, `search_sound`: if `search` returns `true`, the spec-level ant builds the standard highway);
+  * the checker's soundness (`Ant/Checker.lean`, `searchT_sound` and `certAt_sound`: if `searchT` returns a time, the spec-level ant builds the standard highway);
   * the reduction from arbitrary positions and headings to the 16 computed cases, using translation and rotation symmetry (`Ant/Square.lean`).
 
 ## How the proof works

@@ -32,10 +32,19 @@ Ant at (0, 0) facing north, x to the east, y to the north. Only radii where the 
 
 - The slowest four-square start at each radius from 1 to 10 gets the same exact time from [`hwcert.py`](../certificates/hwcert.py), a separate Python program.
 - For four squares within 5 of the ant, Kenichi Osaki's [census of the 11×11 box](https://github.com/To-marigi/langtons-ant-highway) has the same slowest time. It reports 215,130 where this table has 215,129, because it counts one move more throughout.
-- All 39 of Qunxing's record starts with three squares, up to radius 1,088, give the published time in this program's exact simulation.
+- For four squares within 6 of the ant, his later [census of the 13×13 box](https://github.com/To-marigi/langtons-ant-highway/tree/ba4ad42/box13_k6) has the same slowest time, 234,881. For three squares it has 173,538, the same as our three-square run.
+- All 39 of Qunxing's record starts with three squares, up to radius 1,088, give the published time in this program's exact simulation. To repeat this, from the top folder:
+
+  ```sh
+  python3 make_extra_checks.py       # writes near/one.c: near.c with larger tables, for single starts
+  gcc -O3 -march=native -w -o near/one near/one.c
+  curl -O https://raw.githubusercontent.com/Mutsu-Saki-841/Langton-Highway/main/volume-ii/triples/peaks/entry.txt
+  awk 'NF>7{print 3,$3,$4,$5,$6,$7,$8}' entry.txt | near/one > times.txt
+  awk 'NF>7{print $2}' entry.txt | diff - times.txt && echo all agree
+  ```
 
 ## Prior work
 
-Osaki's census covers every start with at most six black squares in the 11×11 box, so the four-square result is new only outside that box. For three squares, Qunxing's theorem is much stronger than the run here. We know of no earlier search of four squares in the 21×21 box.
+Osaki's censuses cover every start with at most six black squares in the [11×11 box](https://github.com/To-marigi/langtons-ant-highway) and, since 25 December 2026, in the [13×13 box](https://github.com/To-marigi/langtons-ant-highway/tree/ba4ad42/box13_k6): 30,697,042,546 starts, the slowest on the highway after 422,491 moves. The 13×13 census came after the run here, but it goes further inside its box. So the four-square result now adds only the starts with a black square 7 to 10 squares from the ant. For three squares, Qunxing's theorem is much stronger than the run here. We know of no earlier search of four squares in the 21×21 box.
 
 The programs here were written with Claude (Anthropic).

@@ -42,7 +42,15 @@ Its certificate is [`box5-slowest.json`](../certificates/examples/box5-slowest.j
 - The colourings covered by all runs add up to exactly 5 × 2^25, with none unresolved.
 - On the 4×4 square, the same programs give 152,597, the exact worst case proved in Lean, at the same ant position.
 - The centre entry, 233,232, is the maximum found in earlier 5×5 searches (see below).
-- `sweep/sweep.c`, with only its box size and input changed, gives the same exact onset for all 25 starts in the table. It also certified 1,000,000 random 5×5 starts, 40,000 for each position.
+- `sweep/sweep.c`, with only its box size and input changed, gives the same exact onset for all 25 starts in the table. It also certified 1,000,000 random 5×5 starts, 40,000 for each position. To repeat the 25 starts, from the top folder:
+
+  ```sh
+  python3 make_extra_checks.py       # writes box5/sweep_box5.c
+  gcc -O2 -w -o box5/sweep_box5 box5/sweep_box5.c
+  grep '^P' box5/slowest.txt | awk '{print $2,$3,$5}' | box5/sweep_box5 | awk '{print $1,$2,$5,$3}' > onsets.txt
+  grep '^P' box5/slowest.txt | cut -d' ' -f2- | diff - onsets.txt && echo all agree
+  ```
+- Kenichi Osaki's [GPU checker](https://github.com/To-marigi/langton-exit-checker), a separate program that uses the same reduction to first exits, gives the same slowest time for all 25 positions.
 
 ## Prior work
 

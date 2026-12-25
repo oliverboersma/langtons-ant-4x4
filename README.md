@@ -8,6 +8,7 @@
 | [`certificates/`](certificates/FORMAT.md) | A small JSON format for highway certificates, with a checker, tests and examples. |
 | [`PROOF.md`](PROOF.md) | Write-up covering the blank-grid highway certificate and its exact onset (the ant is on the highway after n moves iff n ≥ 9,977), a short proof of unboundedness for arbitrary boards, prior work, and what is new. |
 | `highway_proof.py`, `crosscheck.c` | Python checker for the blank-grid certificate, and an independent C re-check. |
+| `make_extra_checks.py` | Writes the two small check programs described in `box5/` and `near/`. |
 | `sweep/sweep.c` | Fast C sweep over all 1,048,576 computed 4×4 cases (heading north): certificate time and exact onset for each case. It agrees with the Lean computation. |
 
 ## Quick start
