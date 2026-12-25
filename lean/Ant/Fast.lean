@@ -3,9 +3,10 @@ import Ant.FastDef
 /-!
 # The fast checker is sound
 
-`exits_of_checkExits`: if `checkExits N c 0 (2 ^ (N * N)) = true` for each column `c < N`, or the
-same in several ranges, then every `ExitState N` builds the standard highway. Together with
-`highway_of_exits` this covers every start in an N×N square.
+`exits_of_checkExits`: if `checkExits N c x 0 (2 ^ (N * N)) = true` for each column `c < N`, or the
+same in several ranges, then every `ExitState N` builds the standard highway within `LIMIT` moves,
+except perhaps colouring `x`. Together with first exits (`Ant/Escape.lean`) this covers every start
+in an N×N square.
 
 The proof links the program state `R` to a `State` on the infinite grid (`Sim`). Nothing here is
 trusted beyond the kernel, except `refs_ok`, a small check of the reference highway state by
@@ -186,19 +187,23 @@ theorem le_move {g : UInt8} {r : R} (c : Bool) (h : Le g r.a) : Le g (r.move g c
 
 /-- `r'` is a later program state than `r`: the box has only grown, and as long as it stays inside,
 `r'` stands for a later state of the ant. -/
-structure Track (g : UInt8) (r r' : R) : Prop where
+structure Track (g : UInt8) (b : Nat) (r r' : R) : Prop where
   inside : r'.inside = true → r.inside = true
-  sim : r'.inside = true → ∀ s, Sim g 0 r s → ∃ k, Sim g 0 r' (run s k)
+  sim : r'.inside = true → ∀ s, Sim g 0 r s → ∃ k, k ≤ b ∧ Sim g 0 r' (run s k)
   le : Le g r.a → Le g r'.a
 
-theorem Track.refl (g r) : Track g r r := ⟨id, fun _ _ h => ⟨0, h⟩, id⟩
+theorem Track.refl (g b r) : Track g b r r := ⟨id, fun _ _ h => ⟨0, Nat.zero_le _, h⟩, id⟩
 
-theorem Track.trans {g r₁ r₂ r₃} (h : Track g r₁ r₂) (h' : Track g r₂ r₃) : Track g r₁ r₃ where
+theorem Track.mono {g b b' r r'} (h : Track g b r r') (hb : b ≤ b') : Track g b' r r' :=
+  ⟨h.inside, fun hi s hs => let ⟨k, h1, h2⟩ := h.sim hi s hs; ⟨k, Nat.le_trans h1 hb, h2⟩, h.le⟩
+
+theorem Track.trans {g b b' r₁ r₂ r₃} (h : Track g b r₁ r₂) (h' : Track g b' r₂ r₃) :
+    Track g (b + b') r₁ r₃ where
   inside hi := h.inside (h'.inside hi)
   sim hi s hs := by
-    obtain ⟨k, hk⟩ := h.sim (h'.inside hi) s hs
-    obtain ⟨l, hl⟩ := h'.sim hi _ hk
-    exact ⟨k + l, by rw [run_add]; exact hl⟩
+    obtain ⟨k, hkb, hk⟩ := h.sim (h'.inside hi) s hs
+    obtain ⟨l, hlb, hl⟩ := h'.sim hi _ hk
+    exact ⟨k + l, by omega, by rw [run_add]; exact hl⟩
   le hl := h'.le (h.le hl)
 
 theorem inside_grow {r : R} (h : r.grow.inside = true) : r.inside = true := by
@@ -217,10 +222,10 @@ theorem sim_step {g} (hg : g ≠ 0) {j : Int} {r s} (h : Sim g j r s) (hin : r.i
     (hj : 0 ≤ j) (hj' : j ≤ 8) : Sim g (j + 1) (r.step g) (step s) := by
   rw [R.step, read_eq h]; exact sim_move hg h hin hj hj'
 
-theorem track_step8 {g} (hg : g ≠ 0) (r : R) : Track g r (r.step8 g) := by
+theorem track_step8 {g} (hg : g ≠ 0) (r : R) : Track g 8 r (r.step8 g) := by
   have key : (r.step8 g).inside = true → r.inside = true := fun h =>
     inside_grow (r := (((((((r.step g).step g).step g).step g).step g).step g).step g).step g) h
-  refine ⟨key, fun h s hs => ⟨8, ?_⟩, fun h => ?_⟩
+  refine ⟨key, fun h s hs => ⟨8, Nat.le_refl _, ?_⟩, fun h => ?_⟩
   · have hin : r.inside = true := key h
     have h1 := sim_step hg hs hin (by decide) (by decide)
     have h2 := sim_step hg h1 hin (by decide) (by decide)
@@ -234,25 +239,25 @@ theorem track_step8 {g} (hg : g ≠ 0) (r : R) : Track g r (r.step8 g) := by
       (le_move _ h)))))))
 
 theorem track_go {g} (hg : g ≠ 0) (n : Nat) (r : R) :
-    Track g r (go g n r.a r.ha r.p r.hp r.t r.x0 r.x1 r.y0 r.y1) := by
+    Track g (8 * n) r (go g n r.a r.ha r.p r.hp r.t r.x0 r.x1 r.y0 r.y1) := by
   induction n generalizing r with
-  | zero => exact Track.refl g r
-  | succ n ih => exact (track_step8 hg r).trans (ih _)
+  | zero => exact Track.refl g _ r
+  | succ n ih => exact ((track_step8 hg r).trans (ih _)).mono (by omega)
 
 theorem track_align {g} (hg : g ≠ 0) (n : Nat) (w : UInt64) (r : R) :
-    Track g r (align g n w r) := by
+    Track g n r (align g n w r) := by
   induction n generalizing w r with
-  | zero => exact Track.refl g r
+  | zero => exact Track.refl g _ r
   | succ n ih =>
     have key : (r.step g).grow.inside = true → r.inside = true := fun h =>
       inside_grow (r := r.step g) h
-    have h1 : Track g r (r.step g).grow :=
-      ⟨key, fun h s hs => ⟨1, sim_grow ((sim_step hg hs (key h)
+    have h1 : Track g 1 r (r.step g).grow :=
+      ⟨key, fun h s hs => ⟨1, Nat.le_refl _, sim_grow ((sim_step hg hs (key h)
         (by decide) (by decide)).mono (by decide))⟩, fun h => le_move _ h⟩
     simp only [align]
     split
-    · exact h1
-    · exact h1.trans (ih _ _)
+    · exact h1.mono (by omega)
+    · exact (h1.trans (ih _ _)).mono (by omega)
 
 /-! ## The reference highway -/
 
@@ -300,7 +305,7 @@ theorem onLane_add {d : Dir} {q : Point} (h : OnLane d q) : OnLane d (add q (pla
 
 /-- The reference builds the highway, and only ever reads lane cells. -/
 theorem ref_future (d : Dir) : Diagonal (place d (2, 2)) ∧
-    (∃ T, StandardHighwayFrom (refI d).toState T (place d (2, 2))) ∧
+    HighwayFrom (refI d).toState 0 104 (place d (2, 2)) ∧ (∃ T, StandardHighwayFrom (refI d).toState T (place d (2, 2))) ∧
     ∀ n, OnLane d (run (refI d).toState n).pos := by
   have h := refCheck_all d
   simp only [refCheck, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.any_eq_true] at h
@@ -309,7 +314,7 @@ theorem ref_future (d : Dir) : Diagonal (place d (2, 2)) ∧
   have e : sub (irun 104 (refI d)).pos (refI d).pos = place d (2, 2) := by
     rw [hpos]; simp [refI, sub]
   rw [e] at hv hw hst
-  refine ⟨hv, hst, fun n => ?_⟩
+  refine ⟨hv, hw, hst, fun n => ?_⟩
   induction n using Nat.strongRecOn with
   | ind n ih =>
     by_cases hn : n < 104
@@ -358,8 +363,8 @@ theorem ref_dir (d : Dir) : (refI d).toState.dir = d := rfl
 /-- A state that agrees with the reference on all lanes builds the highway. -/
 theorem highway_of_lanes {s : State}
     (h : ∀ l, l ∈ lanes → ∀ k, s.board (add (laneCell s.dir l k) s.pos) = laneColour l k) :
-    BuildsHighway s := by
-  obtain ⟨hv, ⟨T, hw, hc⟩, hlane⟩ := ref_future s.dir
+    HighwayBy 0 s := by
+  obtain ⟨hv, hw0, ⟨T, hw, hc⟩, hlane⟩ := ref_future s.dir
   have hcol := fun l hl k => ref_colour s.dir (l := l) hl k
   have hp := ref_pos s.dir
   have hd := ref_dir s.dir
@@ -380,10 +385,13 @@ theorem highway_of_lanes {s : State}
     rw [← readColor_shift s.pos ref n]
     simp only [readColor]
     rw [ha.pos]; exact ha.board _ (hG n)
-  refine ⟨T, _, hv, fun n hn => ?_, fun k => by rw [(hrun _).2.2]; exact hc k⟩
-  obtain ⟨h1, h2⟩ := hw n hn
-  rw [(hrun _).1, (hrun _).1, (hrun _).2.1, (hrun _).2.1]
-  exact ⟨by rw [h1, add_right_comm'], h2⟩
+  have move : ∀ T, HighwayFrom ref T 104 (place s.dir (2, 2)) →
+      HighwayFrom s T 104 (place s.dir (2, 2)) := by
+    intro T hw n hn
+    obtain ⟨h1, h2⟩ := hw n hn
+    rw [(hrun _).1, (hrun _).1, (hrun _).2.1, (hrun _).2.1]
+    exact ⟨by rw [h1, add_right_comm'], h2⟩
+  exact ⟨⟨T, _, hv, move T hw, fun k => by rw [(hrun _).2.2]; exact hc k⟩, _, hv, move 0 hw0⟩
 
 /-! ## The certificate check -/
 
@@ -511,7 +519,7 @@ theorem lanesOk_spec {g a} (ha : a.size = 65536) (p t v : UInt64) (n : Nat) (ls 
     · exact absurd h (by decide)
 
 theorem certified_sound {g r s} (hc : r.certified g = true) (h : Sim g 0 r s) :
-    BuildsHighway s := by
+    HighwayBy 0 s := by
   simp only [R.certified, Bool.and_eq_true] at hc
   obtain ⟨hin, hl⟩ := hc
   rw [inside_iff] at hin
@@ -556,38 +564,44 @@ theorem certified_sound {g r s} (hc : r.certified g = true) (h : Sim g 0 r s) :
 
 theorem hunt_spec {g} (hg : g ≠ 0) (n : Nat) (al : Bool) (r : R) :
     (Le g r.a → Le g (hunt g n al r).2.a) ∧
-    ((hunt g n al r).1 = true → ∃ r', Track g r r' ∧ r'.certified g = true) := by
-  induction n generalizing al r with
-  | zero => exact ⟨id, fun h => absurd h (by simp [hunt])⟩
-  | succ n ih =>
-    have h1 := track_go hg 13 r
-    simp only [hunt]
-    generalize go g 13 r.a r.ha r.p r.hp r.t r.x0 r.x1 r.y0 r.y1 = r1 at h1 ⊢
-    have next : ∀ al' r2, Track g r r2 → (Le g r.a → Le g (hunt g n al' r2).2.a) ∧
-        ((hunt g n al' r2).1 = true → ∃ r', Track g r r' ∧ r'.certified g = true) := by
-      intro al' r2 h2
-      obtain ⟨i1, i2⟩ := ih al' r2
-      exact ⟨fun h => i1 (h2.le h), fun h => let ⟨r', a, b⟩ := i2 h; ⟨r', h2.trans a, b⟩⟩
-    split
-    · have h2 : Track g r (if al = true then r1 else align g 130 0 r1) := by
-        split
-        · exact h1
-        · exact h1.trans (track_align hg _ _ _)
-      generalize (if al = true then r1 else align g 130 0 r1) = r2 at h2 ⊢
+    ((hunt g n al r).1 = true → ∃ r', Track g (104 * n) r r' ∧ r'.certified g = true) := by
+  induction n using Nat.strongRecOn generalizing al r with
+  | ind n ih =>
+    match n, ih with
+    | 0, _ => exact ⟨id, fun h => absurd h Bool.false_ne_true⟩
+    | 1, _ => exact ⟨id, fun h => absurd h Bool.false_ne_true⟩
+    | 2, _ => exact ⟨id, fun h => absurd h Bool.false_ne_true⟩
+    | n + 3, ih =>
+      have h1 := track_go hg 13 r
+      simp only [hunt]
+      generalize go g 13 r.a r.ha r.p r.hp r.t r.x0 r.x1 r.y0 r.y1 = r1 at h1 ⊢
+      have next : ∀ k al' r2 b, k < n + 3 → b + 104 * k ≤ 104 * (n + 3) → Track g b r r2 →
+          (Le g r.a → Le g (hunt g k al' r2).2.a) ∧ ((hunt g k al' r2).1 = true →
+            ∃ r', Track g (104 * (n + 3)) r r' ∧ r'.certified g = true) := by
+        intro k al' r2 b hk hb h2
+        obtain ⟨i1, i2⟩ := ih k hk al' r2
+        exact ⟨fun h => i1 (h2.le h), fun h =>
+          let ⟨r', a, c⟩ := i2 h; ⟨r', (h2.trans a).mono hb, c⟩⟩
       split
-      · rename_i hc; exact ⟨h2.le, fun _ => ⟨r2, h2, hc⟩⟩
-      · exact next _ _ h2
-    · split
-      · exact next _ _ h1
-      · exact ⟨h1.le, fun h => absurd h Bool.false_ne_true⟩
+      · have h2 : Track g 234 r (if al = true then r1 else align g 130 0 r1) := by
+          split
+          · exact h1.mono (by decide)
+          · exact (h1.trans (track_align hg _ _ _)).mono (by decide)
+        generalize (if al = true then r1 else align g 130 0 r1) = r2 at h2 ⊢
+        split
+        · rename_i hc; exact ⟨h2.le, fun _ => ⟨r2, h2.mono (by omega), hc⟩⟩
+        · exact next _ _ _ _ (by omega) (by omega) h2
+      · split
+        · exact next _ _ _ _ (by omega) (by omega) h1
+        · exact ⟨h1.le, fun h => absurd h Bool.false_ne_true⟩
 
 theorem hunt_sound {g} (hg : g ≠ 0) {n al r s} (h : (hunt g n al r).1 = true) (hs : Sim g 0 r s) :
-    BuildsHighway s := by
+    HighwayBy (104 * n) s := by
   obtain ⟨r', ht, hc⟩ := (hunt_spec hg n al r).2 h
   have hin : r'.inside = true := by
     simp only [R.certified, Bool.and_eq_true] at hc; exact hc.1
-  obtain ⟨k, hk⟩ := ht.sim hin s hs
-  exact (certified_sound hc hk).of_run
+  obtain ⟨k, hkb, hk⟩ := ht.sim hin s hs
+  exact (certified_sound hc hk).of_run.mono (by omega)
 
 /-! ## Starts -/
 
@@ -744,30 +758,37 @@ theorem slowFill_spec (N m k : Nat) (S : HashSet Point) (q : Point) :
         · left; subst e; rw [ite_eq_left hb]; simp [HashSet.contains_insert, h]
         · exact Or.inr ⟨i, by omega, hb, h⟩
 
-theorem slowExit_sound {N c m e} (h : slowExit N c m = true) (he : Coded N c m e) :
-    BuildsHighway e := by
+theorem Coded.toState {N c m e} (he : Coded N c m e) : (slowState N c m).toState = e := by
   obtain ⟨⟨hd, hc, hab, hbl⟩, hcol, hcell⟩ := he
-  obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp h
-  obtain ⟨k, -, hcert⟩ := searchT_sound _ _ _ _ hT
-  obtain ⟨hv, -, T', hst⟩ := certAt_sound _ hcert
-  rw [irun_toState] at hst
-  have heq : (slowState N c m).toState = e := by
-    apply State.ext'
-    · funext q
-      show (slowFill N m (N * N) ∅).contains q = e.board q
-      apply Bool.eq_iff_iff.mpr
-      rw [slowFill_spec]
-      simp only [HashSet.contains_empty, Bool.false_eq_true, false_or]
-      constructor
-      · rintro ⟨i, hi, hb, rfl⟩; rw [hcell i hi]; exact hb
-      · intro hq
-        obtain ⟨i, hi, hiq⟩ := cell_index (hbl q hq)
-        exact ⟨i, hi, by rw [← hcell i hi, hiq]; exact hq, hiq⟩
-    · show ((c : Int), (N : Int)) = e.pos
-      exact Prod.ext hcol.symm hab.symm
-    · exact hd.symm
-  rw [heq] at hst
-  exact BuildsHighway.of_run ⟨T', _, hv, hst⟩
+  apply State.ext'
+  · funext q
+    show (slowFill N m (N * N) ∅).contains q = e.board q
+    apply Bool.eq_iff_iff.mpr
+    rw [slowFill_spec]
+    simp only [HashSet.contains_empty, Bool.false_eq_true, false_or]
+    constructor
+    · rintro ⟨i, hi, hb, rfl⟩; rw [hcell i hi]; exact hb
+    · intro hq
+      obtain ⟨i, hi, hiq⟩ := cell_index (hbl q hq)
+      exact ⟨i, hi, by rw [← hcell i hi, hiq]; exact hq, hiq⟩
+  · show ((c : Int), (N : Int)) = e.pos
+    exact Prod.ext hcol.symm hab.symm
+  · exact hd.symm
+
+theorem slowExitWith_sound {fuel N c m e} (h : slowExitWith fuel N c m = true)
+    (he : Coded N c m e) : HighwayBy LIMIT e := by
+  simp only [slowExitWith] at h
+  split at h
+  · rename_i T hT
+    obtain ⟨k, hk, hcert⟩ := searchT_sound _ _ _ _ hT
+    obtain ⟨hv, hw, T', hst⟩ := certAt_sound _ hcert
+    rw [irun_toState, he.toState] at hst hw
+    have : HighwayBy (k + 0) e := HighwayBy.of_run ⟨⟨T', _, hv, hst⟩, _, hv, hw⟩
+    exact this.mono (by have := of_decide_eq_true h; omega)
+  · exact absurd h Bool.false_ne_true
+
+theorem slowExit_sound {N c m e} (h : slowExit N c m = true) (he : Coded N c m e) :
+    HighwayBy LIMIT e := slowExitWith_sound h he
 
 /-! ## All colourings -/
 
@@ -792,12 +813,12 @@ theorem one_le {N c m g a} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0)
     Le g (one N c m g a ha).2.a := (hunt_spec hg _ _ _).1 (start_le ha hN h)
 
 theorem one_sound {N c m g a e} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0)
-    (h : Clean g a) (h1 : (one N c m g a ha).1 = true) (he : Coded N c m e) : BuildsHighway e :=
-  (hunt_sound hg h1 (start_sim ha hN h he)).of_shift
+    (h : Clean g a) (h1 : (one N c m g a ha).1 = true) (he : Coded N c m e) : HighwayBy LIMIT e :=
+  (hunt_sound hg h1 (start_sim ha hN h he)).of_shift.mono (by decide)
 
-theorem loop_sound {N c : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : ByteArray)
-    (ha : a.size = 65536) (hg : g ≠ 0) (hclean : Clean g a) (h : loop N c n m g a ha = true) :
-    ∀ k, m ≤ k → k < m + n → ∀ e, Coded N c k e → BuildsHighway e := by
+theorem loop_sound {N c x : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : ByteArray)
+    (ha : a.size = 65536) (hg : g ≠ 0) (hclean : Clean g a) (h : loop N c x n m g a ha = true) :
+    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy LIMIT e := by
   induction n generalizing m g a with
   | zero => intro k h1 h2; omega
   | succ n ih =>
@@ -809,10 +830,12 @@ theorem loop_sound {N c : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : Byt
     simp only at h
     split at h
     · rename_i hok
-      have hthis : ∀ e, Coded N c m e → BuildsHighway e := by
-        intro e he
+      have hthis : m ≠ x → ∀ e, Coded N c m e → HighwayBy LIMIT e := by
+        intro hx e he
         rcases Bool.or_eq_true_iff.mp hok with h1 | h1
-        · exact hsound h1 e he
+        · rcases Bool.or_eq_true_iff.mp h1 with h1 | h1
+          · exact hsound h1 e he
+          · exact absurd (beq_iff_eq.mp h1) hx
         · exact slowExit_sound h1 he
       intro k h1 h2
       by_cases hk : k = m
@@ -831,8 +854,8 @@ theorem loop_sound {N c : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : Byt
           exact ih (m + 1) (g + 1) _ _ hg1 hc h k (by omega) (by omega)
     · exact absurd h Bool.false_ne_true
 
-theorem checkExits_sound {N c m n : Nat} (hN : N ≤ 100) (h : checkExits N c m n = true) :
-    ∀ k, m ≤ k → k < m + n → ∀ e, Coded N c k e → BuildsHighway e :=
+theorem checkExits_sound {N c x m n : Nat} (hN : N ≤ 100) (h : checkExits N c x m n = true) :
+    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy LIMIT e :=
   loop_sound hN n m 1 _ _ (by decide) fresh_clean h
 
 theorem exists_colouring (f : Nat → Bool) (n : Nat) :
@@ -854,15 +877,19 @@ theorem exists_colouring (f : Nat → Bool) (n : Nat) :
       · rw [Nat.testBit_two_pow_add_gt (by omega)]; exact h i (by omega)
 
 /-- **The fast checker proves the exit states.** The colourings of each column may be split into
-any ranges. -/
-theorem exits_of_checkExits (N : Nat) (hN : N ≤ 100)
-    (h : ∀ c, c < N → ∀ k, k < 2 ^ (N * N) → ∃ m n, m ≤ k ∧ k < m + n ∧ checkExits N c m n = true)
-    (e : State) (he : ExitState N e) : BuildsHighway e := by
+any ranges, and one colouring `x c` of each column may be left out. -/
+theorem exits_of_checkExits (N : Nat) (hN : N ≤ 100) (x : Nat → Nat)
+    (h : ∀ c, c < N → ∀ k, k < 2 ^ (N * N) →
+      ∃ m n, m ≤ k ∧ k < m + n ∧ checkExits N c (x c) m n = true)
+    (e : State) (he : ExitState N e) :
+    HighwayBy LIMIT e ∨ ∃ c, c < N ∧ x c < 2 ^ (N * N) ∧ Coded N c (x c) e := by
   obtain ⟨k, hk, hbits⟩ := exists_colouring (fun i => e.board (cellOf N i)) (N * N)
   have hc := he.column
+  have hcoded : Coded N e.pos.1.toNat k e := ⟨he, by omega, fun i hi => (hbits i hi).symm⟩
   obtain ⟨m, n, h1, h2, h3⟩ := h e.pos.1.toNat (by omega) k hk
-  exact checkExits_sound hN h3 k h1 h2 e
-    ⟨he, by omega, fun i hi => (hbits i hi).symm⟩
+  by_cases hx : k = x e.pos.1.toNat
+  · exact Or.inr ⟨_, by omega, hx ▸ hk, hx ▸ hcoded⟩
+  · exact Or.inl (checkExits_sound hN h3 k h1 h2 hx e hcoded)
 
 end Fast
 end Ant

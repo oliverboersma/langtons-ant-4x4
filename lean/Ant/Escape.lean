@@ -231,6 +231,27 @@ theorem BuildsHighway.of_shift {s : State} {w : Point} (h : BuildsHighway (shift
 theorem BuildsHighway.of_rotS {s : State} (h : BuildsHighway (rotS s)) : BuildsHighway s :=
   let ⟨T, v, hv, hst⟩ := h; ⟨T, rotInv v, hv.rotInv, hst.of_rotS⟩
 
+/-- The start builds the standard highway, and is on a highway of period 104 after at most `T`
+moves. -/
+structure HighwayBy (T : Nat) (s : State) : Prop where
+  builds : BuildsHighway s
+  bound : ∃ v, Diagonal v ∧ HighwayFrom s T 104 v
+
+theorem HighwayBy.of_run {s : State} {n T : Nat} (h : HighwayBy T (run s n)) :
+    HighwayBy (n + T) s :=
+  let ⟨v, hv, hw⟩ := h.bound; ⟨h.builds.of_run, v, hv, hw.of_run⟩
+
+theorem HighwayBy.mono {s : State} {T T' : Nat} (h : HighwayBy T s) (hT : T ≤ T') :
+    HighwayBy T' s :=
+  let ⟨v, hv, hw⟩ := h.bound; ⟨h.builds, v, hv, hw.mono hT⟩
+
+theorem HighwayBy.of_shift {s : State} {w : Point} {T : Nat} (h : HighwayBy T (shift w s)) :
+    HighwayBy T s :=
+  let ⟨v, hv, hw⟩ := h.bound; ⟨h.builds.of_shift, v, hv, hw.of_shift⟩
+
+theorem HighwayBy.of_rotS {s : State} {T : Nat} (h : HighwayBy T (rotS s)) : HighwayBy T s :=
+  let ⟨v, hv, hw⟩ := h.bound; ⟨h.builds.of_rotS, rotInv v, hv.rotInv, hw.of_rotS⟩
+
 theorem JustLeft.exitState {N : Nat} {x0 y0 : Int} {e : State} (h : JustLeft N x0 y0 e)
     (hd : e.dir = .N) : ExitState N (shift (-x0, -y0) e) := by
   obtain ⟨hb, ho, hk⟩ := h

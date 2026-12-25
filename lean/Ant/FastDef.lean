@@ -3,9 +3,9 @@ import Ant.Escape
 /-!
 # A fast checker for first exits: the program
 
-`checkExits N c m n` simulates the exit states of an N×N square (`ExitState`) with the ant above
-column `c` and colourings `m, …, m + n - 1`, and returns `true` if each one builds the standard
-highway. `Ant/Fast.lean` proves that. This file is only the program.
+`checkExits N c x m n` simulates the exit states of an N×N square (`ExitState`) with the ant above
+column `c` and colourings `m, …, m + n - 1`, and returns `true` if each one except colouring `x`
+builds the standard highway within `LIMIT` moves. `Ant/Fast.lean` proves that. This file is only the program.
 
 * **Board.** A `ByteArray` of 256×256 cells. Cell `(x, y)` is byte `256 * y + x`. A cell is black
   if its byte equals the current stamp `g`, and white otherwise. Each start gets a new stamp, so
@@ -169,18 +169,19 @@ def R.certified (g : UInt8) (r : R) : Bool :=
   let d := (q - p) &&& 0xFFFF
   d == 514 || d == 510 || d == 65026 || d == 65022
 
-/-- Look for the highway, for at most `n` rounds of 104 or more moves. `al` says that the last
-round should have ended in the reference phase; after a failed check with `al`, align again. Also returns the board, for reuse. -/
+/-- Look for the highway, for at most `104 * n` moves. `al` says that the last round should have
+ended in the reference phase; after a failed check with `al`, align again. A round is 104 moves, and
+aligning takes at most 130 more, which count as two rounds. Also returns the board, for reuse. -/
 def hunt (g : UInt8) : Nat → Bool → R → Bool × R
-  | 0, _, r => (false, r)
-  | n + 1, al, r =>
+  | n + 3, al, r =>
     let p := r.p
     let t := r.t
     let r := go g 13 r.a r.ha r.p r.hp r.t r.x0 r.x1 r.y0 r.y1
     if r.t == t && drifted p r.p then
       let r := if al then r else align g 130 0 r
       if r.certified g then (true, r) else hunt g n (!al) r
-    else if r.inside then hunt g n false r else (false, r)
+    else if r.inside then hunt g (n + 2) false r else (false, r)
+  | _, _, r => (false, r)
 
 /-- Blacken cell `(126 + i % N, 126 + i / N)` for every bit `i < k` of `m`. -/
 def fill (g : UInt8) (N m : Nat) : Nat → (a : ByteArray) → a.size = 65536 →
@@ -210,7 +211,15 @@ def slowFill (N m : Nat) : Nat → HashSet Point → HashSet Point
 
 def slowState (N c m : Nat) : IState := ⟨slowFill N m (N * N) ∅, ((c : Int), (N : Int)), .N⟩
 
-def slowExit (N c m : Nat) : Bool := (searchT 8000 0 (slowState N c m)).isSome
+/-- Every start that `checkExits` accepts is on the highway after this many moves. -/
+def LIMIT : Nat := 340080
+
+def slowExitWith (fuel N c m : Nat) : Bool :=
+  match searchT fuel 0 (slowState N c m) with
+  | some T => decide (T ≤ LIMIT)
+  | none => false
+
+def slowExit : (N c m : Nat) → Bool := slowExitWith 3400
 
 /-! ## All colourings in a range -/
 
@@ -220,20 +229,20 @@ def fresh : { a : ByteArray // a.size = 65536 } :=
 
 /-- One start. Also returns the board, for reuse. -/
 def one (N c m : Nat) (g : UInt8) (a : ByteArray) (ha : a.size = 65536) : Bool × R :=
-  hunt g 4000 false (start g N c m a ha)
+  hunt g 3270 false (start g N c m a ha)
 
-/-- Colourings `m, …, m + n - 1`, given a board on which every byte is less than `g`. -/
-def loop (N c : Nat) : (n m : Nat) → (g : UInt8) → (a : ByteArray) → a.size = 65536 → Bool
+/-- Colourings `m, …, m + n - 1` except `x`, given a board on which every byte is less than `g`. -/
+def loop (N c x : Nat) : (n m : Nat) → (g : UInt8) → (a : ByteArray) → a.size = 65536 → Bool
   | 0, _, _, _, _ => true
   | n + 1, m, g, a, ha =>
     match one N c m g a ha with
     | (ok, r) =>
-      if ok || slowExit N c m then
-        if g == 255 then loop N c n (m + 1) 1 fresh.1 fresh.2
-        else loop N c n (m + 1) (g + 1) r.a r.ha
+      if ok || m == x || slowExit N c m then
+        if g == 255 then loop N c x n (m + 1) 1 fresh.1 fresh.2
+        else loop N c x n (m + 1) (g + 1) r.a r.ha
       else false
 
-def checkExits (N c m n : Nat) : Bool := loop N c n m 1 fresh.1 fresh.2
+def checkExits (N c x m n : Nat) : Bool := loop N c x n m 1 fresh.1 fresh.2
 
 end Fast
 end Ant
