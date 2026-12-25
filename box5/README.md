@@ -2,7 +2,9 @@
 
 **Result.** Take any start in which the ant and all black cells fit in one 5×5 square, with any position and heading of the ant. The ant builds the period-104 highway and stays on it forever. That is 25 positions × 4 headings × 2^25 colourings = 3,355,443,200 starts up to translation. The slowest one is on the highway after exactly **351,374** moves.
 
-This is a computer-assisted result: an exhaustive C program with a certificate for every case. Unlike the 4×4 theorem, it is **not** checked in Lean.
+This is a computer-assisted result: an exhaustive C program with a certificate for every case.
+
+**What is proved in Lean.** That every one of these starts builds the highway is also a Lean theorem, `Ant.langton_5x5`, checked by a separate program that is proved correct (see [`lean/`](../lean/README.md)). The exact maximum of 351,374 moves is **not** proved in Lean. It rests on the C search.
 
 ## Why it takes minutes and not hours
 

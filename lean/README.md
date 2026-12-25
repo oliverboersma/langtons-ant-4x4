@@ -55,9 +55,34 @@ theorem Ant.highway_of_exits (N : Nat) (hexit : ∀ e, ExitState N e → BuildsH
 
 The first says that the ant leaves every finite set of cells, whatever the board. The theorem is old and was proved in Lean before; see [`PROOF.md`](../PROOF.md) §5. The second says that to settle an N×N square, with the ant anywhere in it and facing any way, it is enough to check the states in which the ant has just left through the top: N columns with 2^(N²) colourings each. This is the reduction used by the C search in [`box5/`](../box5/README.md).
 
-Both use only the three standard axioms. **This does not prove the 5×5 result in Lean.** The 167,772,160 exit states of the 5×5 square have been checked only by the C program.
+Both use only the three standard axioms.
 
-`Ant/Escape.lean` was written with Claude (Anthropic).
+## The 5×5 theorem
+
+`Box5.lean` applies this to N = 5:
+
+```lean
+theorem Ant.langton_5x5 (s : State) (x0 y0 : Int) (hant : InBox 5 x0 y0 s.pos)
+    (hblack : ∀ q, s.board q = true → InBox 5 x0 y0 q) :
+    ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+```
+
+Every configuration in which the ant and all black cells lie inside one 5×5 square builds the standard highway. That is 25 ant cells × 4 headings × 2^25 colourings = 3,355,443,200 configurations up to translation. **It gives no bound on the number of moves.** The exact maximum, 351,374, comes from the C search in [`box5/`](../box5/README.md) and is not proved in Lean.
+
+* **What is computed.** All 5 × 2^25 = 167,772,160 exit states, one at a time, in the 40 modules of `Sweep5/`, by `native_decide`.
+* **The fast checker (`Ant/FastDef.lean`).** It simulates the ant on a flat 256×256 array instead of a hash set. The highway test uses the fact that, at one fixed phase of the period, a highway ant only ever reads the cells of 22 diagonal lanes. So it compares those lanes with the blank-grid highway.
+* **The slower checker still helps.** In very few starts (11 were met among roughly 18 million in one trial) the ant wanders too far for that array. For those, the hash-set checker of the 4×4 proof decides.
+* **What you have to trust.** As for 4×4: `Ant/Spec.lean`, the definition of `InBox` in `Ant/Escape.lean`, and the Lean compiler and runtime, here including `ByteArray` and `UInt64` as well as `Std.HashSet`. The checker's logic is proved, in `Ant/Fast.lean`. `#print axioms` lists the three standard axioms and 41 `native_decide` axioms: the 40 modules, and one small check of the reference highway.
+
+It isn't part of the default build:
+
+```bash
+lake build Box5       # about 15 minutes on 4 cores
+```
+
+`lake build fastbench && .lake/build/bin/fastbench 5 2 0 100000` times the fast checker on a range of states (square size, column, first colouring, number of colourings). It is not part of the proof.
+
+`Ant/Escape.lean`, `Ant/FastDef.lean`, `Ant/Fast.lean` and `Box5.lean` were written with Claude (Anthropic).
 
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 

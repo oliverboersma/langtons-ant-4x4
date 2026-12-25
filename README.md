@@ -2,8 +2,8 @@
 
 | Path | What it is |
 |---|---|
-| [`lean/`](lean/README.md) | **Lean 4 proof:** every configuration in which the ant and all black cells fit in a 4×4 square eventually builds the standard period-104 highway (`Ant.langton_4x4`). That is 4,194,304 configurations up to translation. It also proves that all of them are on the highway within **152,597 moves**, and that this bound is exact (`langton_4x4_bound`, `langton_4x4_sharp`). The checker logic and the symmetries are kernel-checked, and the 16 exhaustive computations use `native_decide`. |
-| [`box5/`](box5/README.md) | **5×5, ant anywhere:** all 3,355,443,200 starts reach the highway, after at most **351,374** moves (exact). Exhaustive C search with certificates, not checked in Lean. |
+| [`lean/`](lean/README.md) | **Lean 4 proof:** every configuration in which the ant and all black cells fit in a 4×4 square eventually builds the standard period-104 highway (`Ant.langton_4x4`). That is 4,194,304 configurations up to translation. It also proves that all of them are on the highway within **152,597 moves**, and that this bound is exact (`langton_4x4_bound`, `langton_4x4_sharp`). The checker logic and the symmetries are kernel-checked, and the 16 exhaustive computations use `native_decide`. **The same for a 5×5 square** (`Ant.langton_5x5`, 3,355,443,200 configurations), without a bound on the number of moves. |
+| [`box5/`](box5/README.md) | **5×5, ant anywhere:** all 3,355,443,200 starts reach the highway, after at most **351,374** moves (exact). Exhaustive C search with certificates. That every start reaches the highway is also proved in Lean (`Ant.langton_5x5`); the exact maximum is not. |
 | [`near/`](near/README.md) | **Up to four black squares within 10 of the ant:** all 1,568,894,692 starts reach the highway, after at most **353,829** moves (exact). Also an exhaustive check of three squares within 20, matching Qunxing's published maxima. Not checked in Lean. |
 | [`certificates/`](certificates/FORMAT.md) | A small JSON format for highway certificates, with a checker, tests and examples. |
 | [`PROOF.md`](PROOF.md) | Write-up covering the blank-grid highway certificate and its exact onset (the ant is on the highway after n moves iff n ≥ 9,977), a short proof of unboundedness for arbitrary boards, prior work, and what is new. |
@@ -16,7 +16,8 @@
 ```bash
 python3 highway_proof.py                       # blank grid: certificate + onset
 gcc -O2 -o sweep_bin sweep/sweep.c && ./sweep_bin 5 | head   # one ant cell of the 4×4 sweep
-cd lean && lake build                          # full Lean proof, about 3 min on 4 cores
+cd lean && lake build                          # Lean proof of 4×4, about 3 min on 4 cores
+lake build Box5                                # Lean proof of 5×5, about 15 minutes on 4 cores
 ```
 
 Requires Lean 4 v4.36.0 (via `elan`); the Lean project has no Mathlib dependency.
