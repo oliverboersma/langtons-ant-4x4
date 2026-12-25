@@ -59,20 +59,29 @@ Both use only the three standard axioms.
 
 ## The 5×5 theorem
 
-`Box5.lean` applies this to N = 5:
+`Box5.lean` does this for N = 5:
 
 ```lean
 theorem Ant.langton_5x5 (s : State) (x0 y0 : Int) (hant : InBox 5 x0 y0 s.pos)
     (hblack : ∀ q, s.board q = true → InBox 5 x0 y0 q) :
     ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+
+theorem Ant.langton_5x5_bound (s : State) (x0 y0 : Int) (hant : InBox 5 x0 y0 s.pos)
+    (hblack : ∀ q, s.board q = true → InBox 5 x0 y0 q) :
+    ∃ v, Diagonal v ∧ HighwayFrom s 351374 104 v
+
+theorem Ant.langton_5x5_sharp :
+    ∃ s : State, (∃ x0 y0, InBox 5 x0 y0 s.pos ∧ ∀ q, s.board q = true → InBox 5 x0 y0 q) ∧
+      ∀ P v, 0 < P → ¬ HighwayFrom s 351373 P v
 ```
 
-Every configuration in which the ant and all black cells lie inside one 5×5 square builds the standard highway. That is 25 ant cells × 4 headings × 2^25 colourings = 3,355,443,200 configurations up to translation. **It gives no bound on the number of moves.** The exact maximum, 351,374, comes from the C search in [`box5/`](../box5/README.md) and is not proved in Lean.
+Every configuration in which the ant and all black cells lie inside one 5×5 square builds the standard highway, and is on it after 351,374 moves. One configuration is on no highway of any period after 351,373 moves, so the bound is exact. That covers 25 ant cells × 4 headings × 2^25 colourings = 3,355,443,200 configurations up to translation. The C search in [`box5/`](../box5/README.md) found the same number first.
 
 * **What is computed.** All 5 × 2^25 = 167,772,160 exit states, one at a time, in the 40 modules of `Sweep5/`, by `native_decide`.
 * **The fast checker (`Ant/FastDef.lean`).** It simulates the ant on a flat 256×256 array instead of a hash set. The highway test uses the fact that, at one fixed phase of the period, a highway ant only ever reads the cells of 22 diagonal lanes. So it compares those lanes with the blank-grid highway.
 * **The slower checker still helps.** In very few starts (11 were met among roughly 18 million in one trial) the ant wanders too far for that array. For those, the hash-set checker of the 4×4 proof decides.
-* **What you have to trust.** As for 4×4: `Ant/Spec.lean`, the definition of `InBox` in `Ant/Escape.lean`, and the Lean compiler and runtime, here including `ByteArray` and `UInt64` as well as `Std.HashSet`. The checker's logic is proved, in `Ant/Fast.lean`. `#print axioms` lists the three standard axioms and 41 `native_decide` axioms: the 40 modules, and one small check of the reference highway.
+* **Why the bound is exact (`Ant/Exact.lean`).** Whatever the colours, the ant leaves the square after at most 85 moves. All exit states except one are on the highway at most 340,080 moves after the exit, well below the maximum. The one exception needs 351,373 moves after the exit. The ant's moves can be undone in only one way, and two moves before that exit the ant was outside the square. So a start in the square takes at most one move to get there: 1 + 351,373 = 351,374.
+* **What you have to trust.** As for 4×4: `Ant/Spec.lean`, the definition of `InBox` in `Ant/Escape.lean`, and the Lean compiler and runtime, here including `ByteArray` and `UInt64` as well as `Std.HashSet`. The checker's logic is proved, in `Ant/Fast.lean`. `#print axioms` lists the three standard axioms and the `native_decide` axioms: 43 for `langton_5x5` and `langton_5x5_bound` (the 40 modules, the reference highway, the 85 moves, and the slowest exit), and 44 for `langton_5x5_sharp`.
 
 It isn't part of the default build:
 
@@ -82,7 +91,7 @@ lake build Box5       # about 15 minutes on 4 cores
 
 `lake build fastbench && .lake/build/bin/fastbench 5 2 0 100000` times the fast checker on a range of states (square size, column, first colouring, number of colourings). It is not part of the proof.
 
-`Ant/Escape.lean`, `Ant/FastDef.lean`, `Ant/Fast.lean` and `Box5.lean` were written with Claude (Anthropic).
+`Ant/Escape.lean`, `Ant/FastDef.lean`, `Ant/Fast.lean`, `Ant/Exact.lean` and `Box5.lean` were written with Claude (Anthropic).
 
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 

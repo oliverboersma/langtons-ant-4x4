@@ -5,3 +5,4 @@ import Ant.Square
 import Ant.Escape
 import Ant.FastDef
 import Ant.Fast
+import Ant.Exact

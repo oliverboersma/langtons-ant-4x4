@@ -4,7 +4,7 @@
 
 This is a computer-assisted result: an exhaustive C program with a certificate for every case.
 
-**What is proved in Lean.** That every one of these starts builds the highway is also a Lean theorem, `Ant.langton_5x5`, checked by a separate program that is proved correct (see [`lean/`](../lean/README.md)). The exact maximum of 351,374 moves is **not** proved in Lean. It rests on the C search.
+**What is proved in Lean.** The result above, including the exact maximum of 351,374 moves, is also a Lean theorem, checked by a separate program that is proved correct (see [`lean/`](../lean/README.md)). The rest of this page, including the slowest start for each ant position, is **not** proved in Lean. It rests on the C search.
 
 ## Why it takes minutes and not hours
 
