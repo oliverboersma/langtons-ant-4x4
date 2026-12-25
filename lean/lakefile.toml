@@ -22,3 +22,17 @@ globs = ["Sweep.+"]
 [[lean_lib]]
 name = "Box4"
 roots = ["Box4"]
+
+# Timing harness for the fast checker (not part of the proof).
+[[lean_exe]]
+name = "fastbench"
+root = "FastBench"
+
+# The 5×5 theorem: `lake build Box5`. Not built by default, because it takes much longer.
+[[lean_lib]]
+name = "Sweep5"
+globs = ["Sweep5.+"]
+
+[[lean_lib]]
+name = "Box5"
+roots = ["Box5"]
