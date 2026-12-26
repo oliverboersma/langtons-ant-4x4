@@ -6,3 +6,5 @@ import Ant.Escape
 import Ant.FastDef
 import Ant.Fast
 import Ant.Exact
+import Ant.Near
+import Ant.Near4Def

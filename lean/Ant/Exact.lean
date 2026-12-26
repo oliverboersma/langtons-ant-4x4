@@ -179,6 +179,10 @@ theorem not_highway_of_dirs {s : State} {A B : Nat} {u : Point} (hb : HighwayFro
   have e : A + 104 + (P - 1) * 104 = A + 104 * P := by omega
   rw [← h104 (P - 1), e, hP' 104]
 
+theorem dirs_toState {c : IState} {m n : Nat} (h : (irun m c).dir ≠ (irun n c).dir) :
+    (run c.toState m).dir ≠ (run c.toState n).dir := by
+  rw [← irun_toState, ← irun_toState]; exact h
+
 /-! ## From a start to its first exit through the top -/
 
 /-- The start's first exit from the square with corner `(x0, y0)` comes after `n` moves. -/

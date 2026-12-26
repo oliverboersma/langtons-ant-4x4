@@ -205,10 +205,6 @@ theorem worst5I_toState : worst5I.toState = worst5 := by
 theorem worst5I_dirs : (irun (351373 + 104) worst5I).dir ≠ (irun 351373 worst5I).dir := by
   native_decide
 
-theorem dirs_toState {c : IState} {m n : Nat} (h : (irun m c).dir ≠ (irun n c).dir) :
-    (run c.toState m).dir ≠ (run c.toState n).dir := by
-  rw [← irun_toState, ← irun_toState]; exact h
-
 theorem worst5_fits : InBox 5 0 0 worst5.pos ∧ ∀ q, worst5.board q = true → InBox 5 0 0 q := by
   refine ⟨by simp only [InBox, worst5]; decide, fun q hq => ?_⟩
   have h : ∀ q, q ∈ worst5Cells → 0 ≤ q.1 ∧ q.1 < 0 + ((5 : Nat) : Int) ∧ 0 ≤ q.2 ∧
