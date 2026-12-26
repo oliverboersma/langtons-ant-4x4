@@ -28,6 +28,10 @@ roots = ["Box4"]
 name = "fastbench"
 root = "FastBench"
 
+[[lean_exe]]
+name = "nearbench"
+root = "NearBench"
+
 # The 5×5 theorem: `lake build Box5`. Not built by default, because it takes much longer.
 [[lean_lib]]
 name = "Sweep5"
@@ -36,3 +40,12 @@ globs = ["Sweep5.+"]
 [[lean_lib]]
 name = "Box5"
 roots = ["Box5"]
+
+# Up to four black cells near the ant: `lake build Near4`. Not built by default: it takes hours.
+[[lean_lib]]
+name = "SweepNear4"
+globs = ["SweepNear4.+"]
+
+[[lean_lib]]
+name = "Near4"
+roots = ["Near4"]
