@@ -103,7 +103,7 @@ lake build Box5       # about 15 minutes on 4 cores
 
 ```bash
 python3 make_sweep6.py            # writes the parts, which are not in the repository
-lake build Stay6                  # a few minutes
+lake build Stay6                  # about half a minute
 lake build Sweep6.C2P181          # one part: column 2, part 181
 lake build Box6                   # everything
 ```
