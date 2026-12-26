@@ -93,6 +93,44 @@ lake build Box5       # about 15 minutes on 4 cores
 
 `Ant/Escape.lean`, `Ant/FastDef.lean`, `Ant/Fast.lean`, `Ant/Exact.lean` and `Box5.lean` were written with Claude (Anthropic).
 
+## Up to four black squares near the ant
+
+`Near4.lean` proves the four-square result of [`near/`](../near/README.md):
+
+```lean
+theorem Ant.near4_highway (s : State) (S : List Point) (hS : S.length ≤ 4)
+    (hblack : ∀ q, s.board q = true → q ∈ S ∧ Within 10 s.pos q) :
+    ∃ T v, Diagonal v ∧ StandardHighwayFrom s T v
+
+theorem Ant.near4_bound (s : State) (S : List Point) (hS : S.length ≤ 4)
+    (hblack : ∀ q, s.board q = true → q ∈ S ∧ Within 10 s.pos q) :
+    ∃ v, Diagonal v ∧ HighwayFrom s 353829 104 v
+
+theorem Ant.near4_sharp :
+    ∃ (s : State) (S : List Point), S.length ≤ 4 ∧
+      (∀ q, s.board q = true → q ∈ S ∧ Within 10 s.pos q) ∧
+      ∀ P v, 0 < P → ¬ HighwayFrom s 353828 P v
+```
+
+Take any start with at most four black squares, each within 10 of the ant in both directions, with any position and heading of the ant. The ant builds the standard highway and is on it after 353,829 moves. One such start is on no highway of any period after 353,828 moves, so the bound is exact. With the ant facing north there are 1,568,894,692 starts. The C search found the same number first.
+
+This says nothing about black squares farther than 10 from the ant.
+
+* **What is computed.** Every start is run on its own, in the 140 modules of `SweepNear4/`, by `native_decide`. The C search is much faster because it groups starts that the ant can't tell apart. The Lean proof doesn't do that.
+* **Why none is missed (`Ant/Near.lean`).** The squares of the 21×21 box are numbered. The program takes them from the last to the first, and each is white or, while fewer than four are used, black. `near_sound` proves that this reaches every start, and handles other positions and headings by symmetry.
+* **How each start is checked.** By the fast checker of the 5×5 proof. If that doesn't settle a start, a hash-set simulation checks directly that it is on the highway after 353,829 moves.
+* **What you have to trust.** `Ant/Spec.lean`, the definition of `Within` in `Ant/Near.lean`, and the Lean compiler and runtime, as for 5×5. `#print axioms` lists the three standard axioms and the `native_decide` axioms: 142 for `near4_highway` and `near4_bound` (the 140 modules, the blank grid, and the reference highway), and 143 for `near4_sharp`.
+
+It isn't part of the default build:
+
+```bash
+lake build Near4      # about 2.5 hours on 4 cores
+```
+
+`lake build nearbench && .lake/build/bin/nearbench 3 4 147338 0 49` runs the same checker for other radii (radius, number of black squares, bound, first square number, how many). It is not part of the proof.
+
+`Ant/Near.lean` and `Near4.lean` were written with Claude (Anthropic).
+
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 
 Over the 1,048,576 computed cases (heading north):

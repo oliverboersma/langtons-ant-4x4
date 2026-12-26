@@ -4,7 +4,7 @@
 
 **Check of an earlier result.** The same program ran every start with at most three black squares within 20 of the ant, 791,685,442 in all. Qunxing has [proved by computer](https://github.com/Mutsu-Saki-841/Langton-Highway) that three black squares at any distance lead to the highway, and publishes the exact slowest time for each radius. All 20 maxima from radius 1 to 20 agree with [that table](https://github.com/Mutsu-Saki-841/Langton-Highway/blob/main/volume-ii/triples/peaks/entry.txt).
 
-These are computer-assisted results: an exhaustive C program with a certificate for every run. They are not checked in Lean. The three-square run does not replace Qunxing's proof, which covers squares at any distance.
+Both results come from an exhaustive C program with a certificate for every run. The four-square result, with its exact maximum of 353,829 moves, is now also [proved in Lean](../lean/README.md#up-to-four-black-squares-near-the-ant). The three-square run and the maxima for the smaller radii in the table below are not. The three-square run does not replace Qunxing's proof, which covers squares at any distance.
 
 ## Slowest starts with up to four squares
 
