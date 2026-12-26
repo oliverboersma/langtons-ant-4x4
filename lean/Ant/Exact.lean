@@ -1,10 +1,12 @@
 import Ant.Fast
 
 /-!
-# Tools for the exact 5×5 bound
+# Tools for the exact 5×5 and 6×6 bounds
 
 * `exit_within`: an ant inside a 5×5 square has left it after at most 85 moves, whatever the board.
-* `two_back`: where the ant was two moves ago, read off from the present state.
+  `exit_within_of` does this for other squares.
+* `two_back`: where the ant was two moves ago, read off from the present state. `back` goes back any
+  number of moves.
 * `checkBy`: is one given state on the highway after `B` moves?
 -/
 
@@ -79,23 +81,30 @@ theorem leaves_sound (N n : Nat) (K : List (Point × Bool)) (s : State)
         | true => exact next true hb h.1
         | false => exact next false hb h.2
 
-def allLeave : Bool :=
-  (List.range 5).all fun x => (List.range 5).all fun y =>
-    [Dir.N, Dir.E, Dir.S, Dir.W].all fun d => leaves 5 85 [] ((x : Int), (y : Int)) d
+/-- `leaves` for the ant at any height of column `x` and any heading. -/
+def columnLeaves (N n x : Nat) : Bool :=
+  (List.range N).all fun y =>
+    [Dir.N, Dir.E, Dir.S, Dir.W].all fun d => leaves N n [] ((x : Int), (y : Int)) d
 
-theorem allLeave_ok : allLeave = true := by native_decide
-
-/-- An ant inside a 5×5 square has left it after at most 85 moves, whatever the board. -/
-theorem exit_within (s : State) (h : InBox 5 0 0 s.pos) :
-    ∃ k, k ≤ 85 ∧ ¬ InBox 5 0 0 (run s k).pos := by
-  have ha := allLeave_ok
-  simp only [allLeave, List.all_eq_true, List.mem_range] at ha
+/-- An ant inside an N×N square has left it after at most `n` moves, whatever the board. -/
+theorem exit_within_of {N n : Nat} (ha : ∀ x, x < N → columnLeaves N n x = true) (s : State)
+    (h : InBox N 0 0 s.pos) : ∃ k, k ≤ n ∧ ¬ InBox N 0 0 (run s k).pos := by
+  simp only [columnLeaves, List.all_eq_true, List.mem_range] at ha
   simp only [InBox] at h
   have h1 := ha s.pos.1.toNat (by omega) s.pos.2.toNat (by omega) s.dir (by cases s.dir <;> simp)
   have e : ((s.pos.1.toNat : Int), (s.pos.2.toNat : Int)) = s.pos := by
     apply Prod.ext <;> simp only <;> omega
   rw [e] at h1
-  exact leaves_sound 5 85 [] s (fun q b hq => by simp at hq) h1
+  exact leaves_sound N n [] s (fun q b hq => by simp at hq) h1
+
+def allLeave : Bool := (List.range 5).all (columnLeaves 5 85)
+
+theorem allLeave_ok : allLeave = true := by native_decide
+
+/-- An ant inside a 5×5 square has left it after at most 85 moves, whatever the board. -/
+theorem exit_within (s : State) (h : InBox 5 0 0 s.pos) :
+    ∃ k, k ≤ 85 ∧ ¬ InBox 5 0 0 (run s k).pos :=
+  exit_within_of (fun x hx => List.all_eq_true.mp allLeave_ok x (List.mem_range.mpr hx)) s h
 
 /-! ## One and two moves back -/
 
@@ -115,6 +124,66 @@ theorem two_back (s : State) {e : State} (h : run s 2 = e) :
     (if (step (step s)).board (sub (step (step s)).pos (step (step s)).dir.delta)
       then (step (step s)).dir.left else (step (step s)).dir.right).delta
   rw [← h1.1, h2.1, h1.2]
+
+/-- One move back. -/
+def prev (s : State) : State :=
+  let p := sub s.pos s.dir.delta
+  { board := fun q => if q = p then !s.board p else s.board q
+    pos := p
+    dir := if s.board p then s.dir.left else s.dir.right }
+
+theorem prev_step (s : State) : prev (step s) = s := by
+  have h := one_back s
+  apply State.ext'
+  · funext q
+    simp only [prev, ← h.1]
+    by_cases hq : q = s.pos
+    · subst hq; simp [step]
+    · simp [step, hq]
+  · exact h.1.symm
+  · simp only [prev, ← h.1]; exact h.2.symm
+
+/-- `k` moves back. -/
+def back : Nat → State → State
+  | 0, s => s
+  | k + 1, s => back k (prev s)
+
+theorem back_run (k : Nat) (s : State) : back k (run s k) = s := by
+  induction k with
+  | zero => rfl
+  | succ k ih => show back k (prev (step (run s k))) = s; rw [prev_step]; exact ih
+
+def iprev (c : IState) : IState :=
+  let p := sub c.pos c.dir.delta
+  let b := c.black.contains p
+  { black := if b then c.black.erase p else c.black.insert p
+    pos := p
+    dir := if b then c.dir.left else c.dir.right }
+
+theorem iprev_toState (c : IState) : (iprev c).toState = prev c.toState := by
+  apply State.ext'
+  · funext q
+    simp only [IState.toState, iprev, prev]
+    cases hb : c.black.contains (sub c.pos c.dir.delta)
+    · simp only [Bool.false_eq_true, ↓reduceIte, HashSet.contains_insert]
+      by_cases hq : q = sub c.pos c.dir.delta
+      · subst hq; simp [hb]
+      · simp [hq, Ne.symm hq]
+    · simp only [↓reduceIte, HashSet.contains_erase]
+      by_cases hq : q = sub c.pos c.dir.delta
+      · subst hq; simp
+      · simp [hq, Ne.symm hq]
+  · rfl
+  · rfl
+
+def iback : Nat → IState → IState
+  | 0, c => c
+  | k + 1, c => iback k (iprev c)
+
+theorem iback_toState (k : Nat) (c : IState) : (iback k c).toState = back k c.toState := by
+  induction k generalizing c with
+  | zero => rfl
+  | succ k ih => show (iback k (iprev c)).toState = _; rw [ih, iprev_toState]; rfl
 
 /-! ## The onset of one state -/
 

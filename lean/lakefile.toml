@@ -49,3 +49,21 @@ globs = ["SweepNear4.+"]
 [[lean_lib]]
 name = "Near4"
 roots = ["Near4"]
+
+# The 6×6 theorem: `python3 make_sweep6.py`, then `lake build Box6`. Not built by default: the 1,536
+# parts in Sweep6/ take about 2,000 core-hours. They can be built on different machines.
+[[lean_lib]]
+name = "Stay6"
+roots = ["Stay6"]
+
+[[lean_lib]]
+name = "Sweep6"
+globs = ["Sweep6.+"]
+
+[[lean_lib]]
+name = "Join6"
+globs = ["Join6.+"]
+
+[[lean_lib]]
+name = "Box6"
+roots = ["Box6"]

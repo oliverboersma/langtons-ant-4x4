@@ -211,15 +211,14 @@ def slowFill (N m : Nat) : Nat → HashSet Point → HashSet Point
 
 def slowState (N c m : Nat) : IState := ⟨slowFill N m (N * N) ∅, ((c : Int), (N : Int)), .N⟩
 
-/-- Every start that `checkExits` accepts is on the highway after this many moves. -/
-def LIMIT : Nat := 340080
-
-def slowExitWith (fuel N c m : Nat) : Bool :=
+/-- On the highway after `B` moves? -/
+def slowExitWith (fuel B N c m : Nat) : Bool :=
   match searchT fuel 0 (slowState N c m) with
-  | some T => decide (T ≤ LIMIT)
+  | some T => decide (T ≤ B)
   | none => false
 
-def slowExit : (N c m : Nat) → Bool := slowExitWith 3400
+/-- On the highway after `104 * r` moves? -/
+def slowExit (r : Nat) : (N c m : Nat) → Bool := slowExitWith (r + 130) (104 * r)
 
 /-! ## All colourings in a range -/
 
@@ -228,21 +227,27 @@ def fresh : { a : ByteArray // a.size = 65536 } :=
   ⟨⟨Array.replicate 65536 0⟩, Array.size_replicate⟩
 
 /-- One start. Also returns the board, for reuse. -/
-def one (N c m : Nat) (g : UInt8) (a : ByteArray) (ha : a.size = 65536) : Bool × R :=
-  hunt g 3270 false (start g N c m a ha)
+def one (r N c m : Nat) (g : UInt8) (a : ByteArray) (ha : a.size = 65536) : Bool × R :=
+  hunt g r false (start g N c m a ha)
 
 /-- Colourings `m, …, m + n - 1` except `x`, given a board on which every byte is less than `g`. -/
-def loop (N c x : Nat) : (n m : Nat) → (g : UInt8) → (a : ByteArray) → a.size = 65536 → Bool
+def loop (r N c x : Nat) : (n m : Nat) → (g : UInt8) → (a : ByteArray) → a.size = 65536 → Bool
   | 0, _, _, _, _ => true
   | n + 1, m, g, a, ha =>
-    match one N c m g a ha with
-    | (ok, r) =>
-      if ok || m == x || slowExit N c m then
-        if g == 255 then loop N c x n (m + 1) 1 fresh.1 fresh.2
-        else loop N c x n (m + 1) (g + 1) r.a r.ha
+    match one r N c m g a ha with
+    | (ok, s) =>
+      if ok || m == x || slowExit r N c m then
+        if g == 255 then loop r N c x n (m + 1) 1 fresh.1 fresh.2
+        else loop r N c x n (m + 1) (g + 1) s.a s.ha
       else false
 
-def checkExits (N c x m n : Nat) : Bool := loop N c x n m 1 fresh.1 fresh.2
+/-- Is each of these starts on the highway after `104 * r` moves? -/
+def checkExitsBy (r N c x m n : Nat) : Bool := loop r N c x n m 1 fresh.1 fresh.2
+
+/-- Every start that `checkExits` accepts is on the highway after this many moves. -/
+def LIMIT : Nat := 340080
+
+def checkExits (N c x m n : Nat) : Bool := checkExitsBy 3270 N c x m n
 
 end Fast
 end Ant
