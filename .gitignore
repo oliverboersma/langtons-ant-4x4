@@ -17,3 +17,5 @@ box5/sweep_box5.c
 /onsets.txt
 lean/Sweep6/
 lean/Join6/
+lean/six-log.tsv
+lean/six-report-*.txt

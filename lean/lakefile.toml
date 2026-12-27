@@ -56,6 +56,11 @@ roots = ["Near4"]
 name = "Stay6"
 roots = ["Stay6"]
 
+# Everything for 6×6 except the parts: the theorem with the condition that all parts hold.
+[[lean_lib]]
+name = "Of6"
+roots = ["Of6"]
+
 [[lean_lib]]
 name = "Sweep6"
 globs = ["Sweep6.+"]
