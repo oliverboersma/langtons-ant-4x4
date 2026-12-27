@@ -61,6 +61,8 @@ Its certificate is [`box5-slowest.json`](../certificates/examples/box5-slowest.j
 - We know of no earlier search for the other 19 positions.
 - Mira's README also suggests choosing colours only when the ant reads them.
 
+**Later:** Kenichi Osaki has [run every start in a 6×6 square](https://github.com/To-marigi/langtons-ant-highway/tree/f3af007/box6_all) (26 December 2026), with the same reduction to first exits. All of them reach the highway, the slowest after 500,148 moves.
+
 ## Run it
 
 ```sh

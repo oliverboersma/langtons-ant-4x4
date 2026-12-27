@@ -775,8 +775,8 @@ theorem Coded.toState {N c m e} (he : Coded N c m e) : (slowState N c m).toState
     exact Prod.ext hcol.symm hab.symm
   · exact hd.symm
 
-theorem slowExitWith_sound {fuel N c m e} (h : slowExitWith fuel N c m = true)
-    (he : Coded N c m e) : HighwayBy LIMIT e := by
+theorem slowExitWith_sound {fuel B N c m e} (h : slowExitWith fuel B N c m = true)
+    (he : Coded N c m e) : HighwayBy B e := by
   simp only [slowExitWith] at h
   split at h
   · rename_i T hT
@@ -787,8 +787,8 @@ theorem slowExitWith_sound {fuel N c m e} (h : slowExitWith fuel N c m = true)
     exact this.mono (by have := of_decide_eq_true h; omega)
   · exact absurd h Bool.false_ne_true
 
-theorem slowExit_sound {N c m e} (h : slowExit N c m = true) (he : Coded N c m e) :
-    HighwayBy LIMIT e := slowExitWith_sound h he
+theorem slowExit_sound {r N c m e} (h : slowExit r N c m = true) (he : Coded N c m e) :
+    HighwayBy (104 * r) e := slowExitWith_sound h he
 
 /-! ## All colourings -/
 
@@ -809,28 +809,29 @@ theorem Le.clean_succ {g a} (h : Le g a) (hg : ¬ (g == 255) = true) : Clean (g 
   have : (1 : UInt8).toNat = 1 := by decide
   omega
 
-theorem one_le {N c m g a} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0) (h : Clean g a) :
-    Le g (one N c m g a ha).2.a := (hunt_spec hg _ _ _).1 (start_le ha hN h)
+theorem one_le {r N c m g a} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0) (h : Clean g a) :
+    Le g (one r N c m g a ha).2.a := (hunt_spec hg _ _ _).1 (start_le ha hN h)
 
-theorem one_sound {N c m g a e} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0)
-    (h : Clean g a) (h1 : (one N c m g a ha).1 = true) (he : Coded N c m e) : HighwayBy LIMIT e :=
-  (hunt_sound hg h1 (start_sim ha hN h he)).of_shift.mono (by decide)
+theorem one_sound {r N c m g a e} (ha : a.size = 65536) (hN : N ≤ 100) (hg : g ≠ 0)
+    (h : Clean g a) (h1 : (one r N c m g a ha).1 = true) (he : Coded N c m e) :
+    HighwayBy (104 * r) e :=
+  (hunt_sound hg h1 (start_sim ha hN h he)).of_shift
 
-theorem loop_sound {N c x : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : ByteArray)
-    (ha : a.size = 65536) (hg : g ≠ 0) (hclean : Clean g a) (h : loop N c x n m g a ha = true) :
-    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy LIMIT e := by
+theorem loop_sound {r N c x : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : ByteArray)
+    (ha : a.size = 65536) (hg : g ≠ 0) (hclean : Clean g a) (h : loop r N c x n m g a ha = true) :
+    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy (104 * r) e := by
   induction n generalizing m g a with
   | zero => intro k h1 h2; omega
   | succ n ih =>
-    have hle := one_le (N := N) (c := c) (m := m) ha hN hg hclean
-    have hsound := fun h e (he : Coded N c m e) => one_sound ha hN hg hclean h he
+    have hle := one_le (r := r) (N := N) (c := c) (m := m) ha hN hg hclean
+    have hsound := fun h e (he : Coded N c m e) => one_sound (r := r) ha hN hg hclean h he
     simp only [loop] at h
-    generalize one N c m g a ha = res at h hle hsound
-    obtain ⟨ok, r⟩ := res
+    generalize one r N c m g a ha = res at h hle hsound
+    obtain ⟨ok, s⟩ := res
     simp only at h
     split at h
     · rename_i hok
-      have hthis : m ≠ x → ∀ e, Coded N c m e → HighwayBy LIMIT e := by
+      have hthis : m ≠ x → ∀ e, Coded N c m e → HighwayBy (104 * r) e := by
         intro hx e he
         rcases Bool.or_eq_true_iff.mp hok with h1 | h1
         · rcases Bool.or_eq_true_iff.mp h1 with h1 | h1
@@ -854,8 +855,9 @@ theorem loop_sound {N c x : Nat} (hN : N ≤ 100) (n m : Nat) (g : UInt8) (a : B
           exact ih (m + 1) (g + 1) _ _ hg1 hc h k (by omega) (by omega)
     · exact absurd h Bool.false_ne_true
 
-theorem checkExits_sound {N c x m n : Nat} (hN : N ≤ 100) (h : checkExits N c x m n = true) :
-    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy LIMIT e :=
+theorem checkExitsBy_sound {r N c x m n : Nat} (hN : N ≤ 100)
+    (h : checkExitsBy r N c x m n = true) :
+    ∀ k, m ≤ k → k < m + n → k ≠ x → ∀ e, Coded N c k e → HighwayBy (104 * r) e :=
   loop_sound hN n m 1 _ _ (by decide) fresh_clean h
 
 theorem exists_colouring (f : Nat → Bool) (n : Nat) :
@@ -878,18 +880,26 @@ theorem exists_colouring (f : Nat → Bool) (n : Nat) :
 
 /-- **The fast checker proves the exit states.** The colourings of each column may be split into
 any ranges, and one colouring `x c` of each column may be left out. -/
-theorem exits_of_checkExits (N : Nat) (hN : N ≤ 100) (x : Nat → Nat)
+theorem exits_of_checkExitsBy (r N : Nat) (hN : N ≤ 100) (x : Nat → Nat)
     (h : ∀ c, c < N → ∀ k, k < 2 ^ (N * N) →
-      ∃ m n, m ≤ k ∧ k < m + n ∧ checkExits N c (x c) m n = true)
+      ∃ m n, m ≤ k ∧ k < m + n ∧ checkExitsBy r N c (x c) m n = true)
     (e : State) (he : ExitState N e) :
-    HighwayBy LIMIT e ∨ ∃ c, c < N ∧ x c < 2 ^ (N * N) ∧ Coded N c (x c) e := by
+    HighwayBy (104 * r) e ∨ ∃ c, c < N ∧ x c < 2 ^ (N * N) ∧ Coded N c (x c) e := by
   obtain ⟨k, hk, hbits⟩ := exists_colouring (fun i => e.board (cellOf N i)) (N * N)
   have hc := he.column
   have hcoded : Coded N e.pos.1.toNat k e := ⟨he, by omega, fun i hi => (hbits i hi).symm⟩
   obtain ⟨m, n, h1, h2, h3⟩ := h e.pos.1.toNat (by omega) k hk
   by_cases hx : k = x e.pos.1.toNat
   · exact Or.inr ⟨_, by omega, hx ▸ hk, hx ▸ hcoded⟩
-  · exact Or.inl (checkExits_sound hN h3 k h1 h2 hx e hcoded)
+  · exact Or.inl (checkExitsBy_sound hN h3 k h1 h2 hx e hcoded)
+
+/-- The same for the fixed `LIMIT` of the 5×5 proof. -/
+theorem exits_of_checkExits (N : Nat) (hN : N ≤ 100) (x : Nat → Nat)
+    (h : ∀ c, c < N → ∀ k, k < 2 ^ (N * N) →
+      ∃ m n, m ≤ k ∧ k < m + n ∧ checkExits N c (x c) m n = true)
+    (e : State) (he : ExitState N e) :
+    HighwayBy LIMIT e ∨ ∃ c, c < N ∧ x c < 2 ^ (N * N) ∧ Coded N c (x c) e :=
+  exits_of_checkExitsBy 3270 N hN x h e he
 
 end Fast
 end Ant
