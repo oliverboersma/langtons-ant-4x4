@@ -149,6 +149,24 @@ lake build Near4      # about 2.5 hours on 4 cores
 
 `Ant/Near.lean` and `Near4.lean` were written with Claude (Anthropic).
 
+## Steady speed forces a highway, for every turning rule
+
+`Steady.lean` proves that no ant with a word of right and left turns can get away at a steady speed without a highway, if only finitely many squares are coloured at the start:
+
+```lean
+theorem Steady.ant_steady (n : Nat) (right : Fin (n + 1) → Bool) (c : Config 2 4 (n + 1)) (hc : FinitelyMany c 0) :
+    Highway (ant n right) c ∨
+      ∀ C : Nat, ∃ T : Nat, ∀ t : Nat, T ≤ t → ∀ i, C * ((run (ant n right) c t).pos i).natAbs ≤ t
+```
+
+So either the ant ends on a highway, or its distance from the start is o(t). `Steady.steady` says the same for any single head with finitely many states and colours, on a grid of any dimension. `Steady.velocity` adds that every such run has a velocity with rational coordinates, which is zero exactly if there is no highway.
+
+The theorem and the idea of the proof are T. S. McNamara's: [*Linear escape forces a highway*](https://github.com/timClicks/turmite-autoresearch/blob/de818dd1d193580089bdfe5ceeb354ad03c3d71e/experiments/active/2026-12-record-speed/PROOF.md), sections 1 and 2. For Langton's ant itself, imfinn had [proved it in Lean](https://imfinn.github.io/langton-ant/positive-speed/) before.
+
+How it works: look at the first times the ant gets to each new row. If two of these records have the same recent history, and the ant doesn't go back beyond that history in between, everything repeats and there is a highway. Otherwise most records need either a slow stretch before them or a deep retreat after them. A retreat to depth d costs at least 2d steps, and it can only pay at a few scales of depth. Adding up over K scales, N records take more than about K·N/2 steps, for every K.
+
+There is no computation in this proof: it depends only on `propext`, `Classical.choice` and `Quot.sound`. `lake build Steady` takes a few seconds. The separately written checker nanoda also accepts the proof. The other sections of McNamara's text (bounds in a strip, lists of fast highways, the ant RLRLLL) are not covered.
+
 ## Data (from the independent C sweep in `../sweep/sweep.c`, which agrees with Lean on every case)
 
 Over the 1,048,576 computed cases (heading north):

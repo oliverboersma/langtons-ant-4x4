@@ -72,3 +72,8 @@ globs = ["Join6.+"]
 [[lean_lib]]
 name = "Box6"
 roots = ["Box6"]
+
+# Steady speed forces a highway, for every ant with a word of turns: `lake build Steady`. Stands alone, takes seconds.
+[[lean_lib]]
+name = "Steady"
+roots = ["Steady"]
