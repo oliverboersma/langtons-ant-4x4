@@ -1,9 +1,12 @@
-// Three black squares at any distance always lead Langton's ant to the period-104 highway: the computation.
+// Three black squares at any distance always lead Langton's ant to the period-104 highway, and the highway starts after
+// at most 730 R + 631910 moves, where R is the largest coordinate (in size) of a black square: the computation.
 // Method, checks and limits: see README.md in this folder. Written with Claude (Anthropic). MIT licence.
 //
 //   g++ -O3 -march=native -std=c++17 -w -o three_far three_far.cpp
 //   ./three_far 3 JOBS JOB 1 16      one of JOBS jobs. Exit code 0 and a last line "largest period ..." mean: all proved.
 //   ./three_far 2 1 0 1 16           at most two squares, everything in one job
+//   BS=730 BC=631909 ./three_far ... another bound BS * R + BC on the delay
+//   SETS=file ./three_far 3          only prints the exact start of the highway for each line "x y x y x y" of the file
 //
 // Anything the program can't settle stops it with a message and exit code 3. Nothing is skipped silently.
 //
@@ -20,7 +23,9 @@
 //   sweepRay            third squares for a one-distance family of pairs, where the family's strips settle them at once
 //   children            the squares that can be read first after all squares of a family have been read
 //   discharge           proves a family, and hands the finitely many small distances on as smaller families
+//   boundSet, boundFam  the delay: of one set, and of all members of a family at once
 //   emit                test mode: lists every covered set within radius RM (environment RM, L1, OUT)
+//   test_delay.h, test_far.h   two more tests, compiled in with -DTEST_DELAY or -DTEST_FAR; not part of the proof
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -449,10 +454,19 @@ static bool compatible(const Fam& F, Chain* C) {
   return true;
 }
 /* ---- for tests: list every covered set within radius RM ---- */
+#ifdef TEST_FAR
+static int RM = 1, L1 = -1;
+static vector<Fam> covered; /* everything settled since the last pair or family of pairs was started */
+#else
 static int RM = 0, L1 = -1;
+#endif
 static FILE* df;
 static int l1c;
 static void emit(const Fam& F) {
+#ifdef TEST_FAR
+  covered.push_back(F);
+  return;
+#endif
   if (!RM) return;
   int n[3] = {0, 0, 0};
   auto rec = [&](auto&& self, int i) -> void {
@@ -489,6 +503,8 @@ static inline u64 mix(u64 a, int code) {
   a = (a ^ (u64)code) * 0xD6E8FEB86659FD93ull;
   return a ^ a >> 32;
 }
+static size_t lgn;  // moves of the last leaf, up to where the highway is clear
+static long leafT;  // moves of the last leaf until its highway was certified
 /* branch: the ant is on a new square that is black instead of white. Certified? The board is restored. */
 template <bool HASH>
 static bool leaf(Wk s, P& drift, int* lo, int* hi, int* slo, int* shi) {
@@ -514,6 +530,7 @@ static bool leaf(Wk s, P& drift, int* lo, int* hi, int* slo, int* shi) {
     pp = p;
     ph = h;
     if (HASH && stop >= 0 && t >= stop) { /* one more period: where the highway stays */
+      lgn = n;
       int x = p % W, y = p / W;
       for (int a = 0; a < 2; a++) {
         slo[a] = 1 << 30;
@@ -575,6 +592,7 @@ static bool leaf(Wk s, P& drift, int* lo, int* hi, int* slo, int* shi) {
       int kk;
       if (certify(x, y, h, w, bx, kk, drift)) {
         ok = true;
+        leafT = t;
         if (!HASH) break;
         stop = t + 104L * kk;
       }
@@ -587,6 +605,174 @@ static bool leaf(Wk s, P& drift, int* lo, int* hi, int* slo, int* shi) {
   g[s.p] = 0;
   return ok && (!HASH || stop >= 0);
 }
+/* ---- the delay: the highway starts after at most BS * R + BC moves, R = largest coordinate of a black square ----
+   "Start" means the first move from which the turns repeat every 104 moves for ever. */
+static long BS = 730, BC = 631910;
+static u64 bsets, bfams, bexact, bsplit;
+static long bestE = -1, bestR = 0;
+static P bestC[3];
+static int bestN;
+static vector<int> mp;                 // path of the run in sweepPoint or sweepRay
+static int rad(const P* c, int n) {
+  int R = 0;
+  for (int i = 0; i < n; i++) R = max(R, max(abs(c[i].x), abs(c[i].y)));
+  return R;
+}
+/* exact start, by a separate simple run on its own board */
+static long exactStart(const P* c, int n) {
+  static vector<u8> b(W * W, 0), turn;
+  static vector<int> at_;
+  turn.clear();
+  at_.clear();
+  bexact++;
+  Run r;
+  r.x0 = r.x1 = r.y0 = r.y1 = O;
+  for (int i = 0; i < n; i++) {
+    int X = O + c[i].x, Y = O + c[i].y;
+    b[Y * W + X] = 1;
+    r.x0 = min(r.x0, X), r.x1 = max(r.x1, X), r.y0 = min(r.y0, Y), r.y1 = max(r.y1, Y);
+  }
+  int x = O, y = O, h = 0, px = 0, py = 0, ph = -1, kk;
+  P dr;
+  u64 w = 0;
+  long t = 0, end = -1;
+  for (;; t++) {
+    if (t == end) break;
+    if (end < 0 && t % 104 == 0) {
+      if (t >= 104 && abs(x - px) == 2 && abs(y - py) == 2 && h == ph && certify(x, y, h, w, r, kk, dr, b.data()))
+        end = t + 208;
+      px = x, py = y, ph = h;
+    }
+    if (x < 150 || y < 150 || x > W - 150 || y > W - 150 || t > 40000000) die("exactStart: not resolved");
+    u8& q = b[y * W + x];
+    int k = q;
+    at_.push_back(y * W + x);
+    turn.push_back(k);
+    h = (h + 1 + 2 * k) & 3;
+    q = k ^ 1;
+    w = w << 1 | k;
+    r.x0 = min(r.x0, x), r.x1 = max(r.x1, x), r.y0 = min(r.y0, y), r.y1 = max(r.y1, y);
+    x += DX[h];
+    y += DY[h];
+  }
+  for (int p : at_) b[p] = 0;
+  for (int i = 0; i < n; i++) b[(O + c[i].y) * W + O + c[i].x] = 0;
+  long T = end - 104;
+  while (T > 0 && turn[T - 1] == turn[T - 1 + 104]) T--;
+  if (T > end - 208) die("exactStart: the certified highway doesn't repeat");
+  long R = rad(c, n);
+  if (bestE < 0 || T - BS * R > bestE - BS * bestR) {
+    bestE = T, bestR = R, bestN = n;
+    for (int i = 0; i < n; i++) bestC[i] = c[i];
+  }
+  return T;
+}
+/* one set, on the highway after at most T moves */
+static void boundSet(const P* c, int n, long T) {
+  bsets++;
+  long lim = BS * rad(c, n) + BC;
+  if (T <= lim) return;
+  long e = exactStart(c, n);
+  if (e > lim) {
+    for (int i = 0; i < n; i++) printf(" (%d,%d)", c[i].x, c[i].y);
+    die(" DELAY BOUND FAILS: start %ld, limit %ld", e, lim);
+  }
+}
+/* moves in the strip z0 <= S < z0 + st, and the last time there, on the path a[0..na) followed by b[0..nb) */
+static long inStrip(const int* a, size_t na, const int* b, size_t nb, int ax, int z0, int st, long& last) {
+  auto z = [&](int p) { return (unsigned)((ax == 0 ? p % W + p / W : p % W - p / W + W) - z0); };
+  long n = 0;
+  for (size_t i = 0; i < na; i++) n += z(a[i]) < (unsigned)st;
+  for (size_t i = 0; i < nb; i++) n += z(b[i]) < (unsigned)st;
+  long i = (long)nb - 1;
+  while (i >= 0 && z(b[i]) >= (unsigned)st) i--;
+  if (i >= 0) last = max(last, (long)na + i);
+  else {
+    i = (long)na - 1;
+    while (i >= 0 && z(a[i]) >= (unsigned)st) i--;
+    last = max(last, i);
+  }
+  return n;
+}
+/* Family F, on the highway after at most T + sum n_i dT_i moves. Is that at most BS * R + BC for all n_i >= 0?
+   R is at least every coordinate, and at least every average of two or three of them. Sufficient: one of these does it at n = 0
+   and grows fast enough in every direction. */
+static bool affine(const Fam& F, long T, const long* dT) {
+  long v[12][4];
+  int k = 0;
+  for (int j = 0; j < F.n; j++)
+    for (int e = 0; e < 4; e++, k++) {
+      int sg = e & 1 ? -1 : 1;
+      v[k][0] = sg * (e < 2 ? F.c[j].x : F.c[j].y);
+      for (int i = 0; i < F.d; i++) v[k][i + 1] = F.mv[i] >> j & 1 ? sg * (e < 2 ? F.u[i].x : F.u[i].y) : 0;
+    }
+  for (int a = 0; a < k; a++)
+    for (int b = a; b < k; b++)
+      for (int z = b == a ? 32 : 1; z <= (b == a ? 32 : 31); z++) {
+        bool ok = BS * (z * v[a][0] + (32 - z) * v[b][0]) + 32 * (BC - T) >= 0;
+        for (int i = 0; i < F.d && ok; i++) ok = BS * (z * v[a][i + 1] + (32 - z) * v[b][i + 1]) >= 32 * dT[i];
+        if (ok) return true;
+        if (F.d < 2 && b != a) break; /* averages only help with several distances */
+      }
+  if (F.d < 3) return false;
+  /* three squares that each move on their own need an average of three coordinates, weights in eighths */
+  for (int a = 0; a < k; a++)
+    for (int b = a + 1; b < k; b++)
+      for (int c = b + 1; c < k; c++)
+        for (int p = 1; p <= 6; p++)
+          for (int q = 1; p + q <= 7; q++) {
+            int o = 8 - p - q;
+            bool ok = BS * (p * v[a][0] + q * v[b][0] + o * v[c][0]) + 8 * (BC - T) >= 0;
+            for (int i = 1; i <= 3 && ok; i++) ok = BS * (p * v[a][i] + q * v[b][i] + o * v[c][i]) >= 8 * dT[i - 1];
+            if (ok) return true;
+          }
+  return false;
+}
+static bool splitBound(const Fam& F, long T, const long* dT, int depth) {
+  if (F.d == 0) {
+    boundSet(F.c, F.n, T);
+    return true;
+  }
+  if (affine(F, T, dT)) return true;
+  if (depth > 1500) return false;
+  bsplit++;
+  int i = depth % F.d;
+  Fam G = F, E = F;
+  long dG[3];
+  G.d = 0;
+  for (int k = 0; k < F.d; k++)
+    if (k != i) {
+      dG[G.d] = dT[k];
+      G.u[G.d] = F.u[k];
+      G.mv[G.d++] = F.mv[k];
+    }
+  if (!splitBound(G, T, dG, depth + 1)) return false;
+  for (int j = 0; j < F.n; j++)
+    if (F.mv[i] >> j & 1) E.c[j].x += F.u[i].x, E.c[j].y += F.u[i].y;
+  return splitBound(E, T + dT[i], dT, depth + 1);
+}
+static void showB(const Fam& F, long T, const long* dT) {
+  for (int j = 0; j < F.n; j++) printf(" (%d,%d)", F.c[j].x, F.c[j].y);
+  for (int i = 0; i < F.d; i++) printf(" + n*(%d,%d)[%d]: %ld moves", F.u[i].x, F.u[i].y, F.mv[i], dT[i]);
+  printf(" start at most %ld;", T);
+}
+#ifdef TEST_DELAY
+#include "test_delay.h"
+#endif
+/* F: the family from its smallest member on. run: the member that was run, certified after tc moves, last in a strip at
+   time last. back: moves of the strips that were taken out to get to the smallest member. */
+static void boundFam(const Fam& F, const P* run, long tc, long last, long back, const long* dT) {
+  bfams++;
+  long T = max(tc, last + 1) - back;
+#ifdef TEST_DELAY
+  testDelay(F, run, T, last, back, dT);
+#endif
+  if (affine(F, T, dT)) return;
+  T = max(exactStart(run, F.n), last + 1) - back;
+  if (affine(F, T, dT) || splitBound(F, T, dT, 0)) return;
+  showB(F, T, dT);
+  die(" delay bound not settled for this family");
+}
 /* single placements: four boards advanced together */
 enum { LN = 4 };
 struct Lane {
@@ -594,6 +780,8 @@ struct Lane {
   int h, ph, on;
   long t;
   Run b;
+  P c[3];
+  int n;
 };
 static Lane la[LN];
 static int nfree = LN;
@@ -631,6 +819,7 @@ static void lafter(Lane& l) {
     int kk;
     P dr;
     if (certify(o % W, o / W, l.h, w, l.b, kk, dr, l.g)) {
+      boundSet(l.c, l.n, l.t);
       lclear(l);
       return;
     }
@@ -670,7 +859,7 @@ static void ldrain() {
     }
 }
 /* the ant is on a new square of the board g, which is black instead of white */
-static void enqueue(const Wk& s) {
+static void enqueue(const Wk& s, const Run& r) {
   lruns++;
   while (!nfree) lpump();
   int i = 0;
@@ -687,6 +876,9 @@ static void enqueue(const Wk& s) {
   l.ph = -1;
   l.t = s.t;
   l.on = 1;
+  l.n = r.n + 1;
+  for (int k = 0; k < r.n; k++) l.c[k] = r.c[k];
+  l.c[r.n] = {s.p % W - O, s.p / W - O};
   nfree--;
 }
 struct Tally {
@@ -705,6 +897,7 @@ static void sweepPoint(Run& r) {
   int left = r.n;
   static vector<int> touched;
   touched.clear();
+  mp.clear();
   for (int i = 0; i < r.n; i++) {
     int X = O + r.c[i].x, Y = O + r.c[i].y;
     g[Y * W + X] = 1;
@@ -729,6 +922,7 @@ static void sweepPoint(Run& r) {
           if (left) die("sweep: a square was never read");
           r.tc = t;
           tt = t + 104L * kk;
+          boundSet(r.c, r.n, t);
         }
       }
       px = x;
@@ -760,7 +954,7 @@ static void sweepPoint(Run& r) {
         s.y0 = min(s.y0, y);
         s.y1 = max(s.y1, y);
         if (tt < 0 || t < tt) {
-          enqueue(s);
+          enqueue(s, r);
           tl.points++;
           if (RM) {
             Fam E;
@@ -784,6 +978,7 @@ static void sweepPoint(Run& r) {
             for (int i = 0; i < r.n; i++) E.c[i] = r.c[i];
             E.c[r.n] = {x - O, y - O};
             emit(E);
+            boundSet(E.c, E.n, t + leafT);
             /* cuts between the fixed squares and this one; strip of one period */
             int ax = r.drift.x == r.drift.y ? 0 : 1, sg = r.drift.x > 0 ? 1 : -1, sx = S(ax, {x - O, y - O});
             int L = 1, U = 2 * W;
@@ -795,7 +990,7 @@ static void sweepPoint(Run& r) {
             for (int i = 0; i < r.n; i++) fix(r.c[i]);
             if (sg > 0) U = min(U, sx);
             else L = max(L, sx + 1);
-            int q = 0, m = 1;
+            int q = 0, m = 1, za = 0;
             for (; m <= (k < 40 ? 4 : MM) && !q; m++)
               for (int side = 0; side < 2; side++) {
                 int a0 = L, a1 = U;
@@ -807,13 +1002,27 @@ static void sweepPoint(Run& r) {
                 for (int a = a1 - st; a >= a0; a--) {
                   len[a] =
                       hs[ax][a] && hs[ax][a] == hs[ax][a + st] && lh[ax][a] == lh[ax][a + st] ? len[a + st] + 1 : 0;
-                  q = max(q, len[a]);
+                  if (len[a] > q) {
+                    q = len[a];
+                    za = a;
+                  }
                 }
               }
             m--;
             if (q >
                 0) { /* certifies k+m*n for all n>=-q. The lane is closed when these cover every remainder; smaller k were run one by one */
               cert[l].push_back({k, m});
+              { /* the delay, for k + m*n, n >= 0: put in copies of the strip at za */
+                long last = -1, last2 = -1, dT[1];
+                dT[0] = inStrip(mp.data(), mp.size(), lg.data(), lgn, ax, za, 4 * m, last);
+                if (q > 1 && dT[0] != inStrip(mp.data(), mp.size(), lg.data(), lgn, ax, za + 4 * m, 4 * m, last2))
+                  die("equal strips with different numbers of moves");
+                Fam B = E;
+                B.d = 1;
+                B.mv[0] = 1 << r.n;
+                B.u[0] = {m * r.drift.x, m * r.drift.y};
+                boundFam(B, E.c, t + leafT, last, 0, dT);
+              }
               int M = 1;
               for (auto& c : cert[l]) M = lcm(M, c[1]);
               if (M <= 600) {
@@ -849,6 +1058,7 @@ static void sweepPoint(Run& r) {
         }
       }
     }
+    mp.push_back(p);
     h = (h + 1 + 2 * c) & 3;
     g[p] = c ^ 1;
     w = w << 1 | c;
@@ -888,6 +1098,7 @@ static u64 quick, slowc;
    the e-th new square is certified for all n >= keep strips. */
 static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vector<char>& done) {
   done.assign(r.ord.size(), 0);
+  mp.clear();
   int x = O, y = O, h = 0;
   u64 w = 0;
   int x0 = O, x1 = O, y0 = O, y1 = O;
@@ -918,7 +1129,7 @@ static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vecto
           P dr;
           int lo[2], hi[2], slo[2], shi[2];
           if (!leaf<true>(s, dr, lo, hi, slo, shi)) die("ray leaf not resolved");
-          int L = C.a0, U = C.a0 + C.q * st, best = 0;
+          int L = C.a0, U = C.a0 + C.q * st, best = 0, za = 0;
           for (int side = 0; side < 2; side++) {
             int a0 = L, a1 = U;
             if (side == 0) a1 = min(a1, slo[ax]);
@@ -926,14 +1137,33 @@ static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vecto
             for (int b = 0; b < st; b++) {
               int n = 0;
               for (int a = a1 - st - b; a >= a0; a -= st) {
-                if (hs[ax][a] && hs[ax][a] == hs[ax][a + st] && lh[ax][a] == lh[ax][a + st]) best = max(best, ++n);
-                else n = 0;
+                if (hs[ax][a] && hs[ax][a] == hs[ax][a + st] && lh[ax][a] == lh[ax][a + st]) {
+                  if (++n > best) best = n, za = a;
+                } else n = 0;
               }
             }
           }
           if (best > 0 && C.q - best <= keep) {
             done[e] = 1;
             quick++;
+            { /* the delay, from keep strips on */
+              Fam B;
+              B.n = F.n + 1;
+              B.d = 1;
+              B.u[0] = {C.m * F.u[0].x, C.m * F.u[0].y};
+              B.mv[0] = F.mv[0] | (mv ? 1 << F.n : 0);
+              int bk = C.q - keep;
+              P c0[3];
+              for (int j = 0; j < F.n; j++) c0[j] = r.c[j];
+              c0[F.n] = q;
+              for (int j = 0; j <= F.n; j++)
+                B.c[j] = B.mv[0] >> j & 1 ? P{c0[j].x - bk * B.u[0].x, c0[j].y - bk * B.u[0].y} : c0[j];
+              long last = -1, dT[1];
+              long all = inStrip(mp.data(), mp.size(), lg.data(), lgn, ax, za, best * st, last), l2 = -1;
+              dT[0] = inStrip(mp.data(), mp.size(), lg.data(), lgn, ax, za, st, l2);
+              if (dT[0] * best != all) die("equal strips with different numbers of moves");
+              boundFam(B, c0, t + leafT, last, bk * dT[0], dT);
+            }
             if (RM) {
               Fam E;
               E.n = F.n + 1;
@@ -956,6 +1186,7 @@ static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vecto
       }
       e++;
     }
+    mp.push_back(p);
     h = (h + 1 + 2 * c) & 3;
     g[p] = c ^ 1;
     w = w << 1 | c;
@@ -975,6 +1206,9 @@ static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vecto
   }
   for (int p : touched) g[p] = 0;
 }
+#ifdef TEST_FAR
+#include "test_far.h"
+#endif
 static void child(const Fam& F) {
   if (F.n == 1 && L1 >= 0 && l1c++ != L1) return;
   if (F.n == 2) {
@@ -982,6 +1216,10 @@ static void child(const Fam& F) {
     z = (z ^ z >> 13) * 0x9E3779B97F4A7C15ull;
     z ^= z >> 31;
     if (z % JOBS != (u64)JOB) return;
+#ifdef TEST_FAR
+    testFar(F);
+    return;
+#endif
     taken++;
   }
   if (COUNT3 && F.n == 3) {
@@ -1088,6 +1326,7 @@ static void discharge(const Fam& F) {
       show(F);
       die("never read");
     }
+    boundSet(r.c, r.n, r.tc);
     cnt[F.n][0]++;
     if (F.n == NMAX) emit(F);
     int k[1] = {0};
@@ -1103,6 +1342,7 @@ static void discharge(const Fam& F) {
     Run r;
     Chain C[3];
     int L[3];
+    long dT[3], last; /* moves in one strip; last time in any strip */
   };
   vector<Res> all;
   for (int tries = 0;; tries++) {
@@ -1124,7 +1364,7 @@ static void discharge(const Fam& F) {
       }
       R.r.n = F.n;
       for (int j = 0; j < F.n; j++) R.r.c[j] = at(F, j, n);
-      PATH_ = F.d >= 2;
+      PATH_ = true;
       bool rr = run(R.r, true);
       PATH_ = false;
       if (!rr) {
@@ -1154,6 +1394,25 @@ static void discharge(const Fam& F) {
       }
       if (!again) {
         for (int i = 0; i < F.d; i++) R.L[i] = n[i] - R.C[i].q * M[i];
+        R.last = -1;
+        for (int i = 0; i < F.d; i++) {
+          int st = M[i] * abs(F.u[i].x) * 2;
+          long l2 = -1, all = inStrip(path_.data(), path_.size(), nullptr, 0, R.C[i].ax, R.C[i].a0, R.C[i].q * st, R.last);
+          R.dT[i] = inStrip(path_.data(), path_.size(), nullptr, 0, R.C[i].ax, R.C[i].a0, st, l2);
+          if (R.dT[i] * R.C[i].q != all) die("equal strips with different numbers of moves");
+          for (int k = 0; k < i; k++)
+            if (R.C[k].ax != R.C[i].ax) { /* no move may lie in strips of both: then the numbers of moves just add up */
+              int sk = M[k] * abs(F.u[k].x) * 2;
+              for (int p : path_) {
+                P c = {p % W - O, p / W - O};
+                int zi = S(R.C[i].ax, c) - R.C[i].a0, zk = S(R.C[k].ax, c) - R.C[k].a0;
+                if (zi >= 0 && zi < R.C[i].q * st && zk >= 0 && zk < R.C[k].q * sk) {
+                  show(F);
+                  die("strips overlap");
+                }
+              }
+            }
+        }
         all.push_back(move(R));
       }
     }
@@ -1172,6 +1431,19 @@ static void discharge(const Fam& F) {
     cnt[F.n][F.d]++;
     int keep[3];
     for (int i = 0; i < F.d; i++) keep[i] = max(0, (Pm[i] - R.L[i] + M[i] - 1) / M[i]);
+    {
+      Fam B = F;
+      long back = 0;
+      for (int j = 0; j < F.n; j++) B.c[j] = R.r.c[j];
+      for (int i = 0; i < F.d; i++) {
+        int b = R.C[i].q - keep[i];
+        back += b * R.dT[i];
+        B.u[i] = {M[i] * F.u[i].x, M[i] * F.u[i].y};
+        for (int j = 0; j < F.n; j++)
+          if (F.mv[i] >> j & 1) B.c[j].x -= b * B.u[i].x, B.c[j].y -= b * B.u[i].y;
+      }
+      boundFam(B, R.r.c, R.r.tc, R.last, back, R.dT);
+    }
     if (RM && F.n == NMAX) {
       Fam E = F;
       for (int j = 0; j < F.n; j++) E.c[j] = R.r.c[j];
@@ -1219,11 +1491,23 @@ int main(int a, char** v) {
     L1 = atoi(getenv("L1"));
     df = fopen(getenv("OUT"), "wb");
   }
+  if (getenv("BC")) BC = atol(getenv("BC"));
+  if (getenv("BS")) BS = atol(getenv("BS"));
   reference();
   for (int i = 0; i < LN; i++) {
     la[i].g = (u8*)aligned_alloc(4096, W * W + 4096 * (i + 1));
     memset(la[i].g, 0, W * W);
     la[i].p = la[i].pp = la[i].g + O * W + O;
+  }
+  if (getenv("SETS")) { /* exact start of each set in a file, one per line: x y x y x y */
+    FILE* f = fopen(getenv("SETS"), "r");
+    char l[300];
+    while (fgets(l, 300, f)) {
+      P c[3];
+      int k = sscanf(l, "%d %d %d %d %d %d", &c[0].x, &c[0].y, &c[1].x, &c[1].y, &c[2].x, &c[2].y) / 2;
+      printf("%ld\n", exactStart(c, max(k, 0)));
+    }
+    return 0;
   }
   Fam F;
   F.n = 0;
@@ -1242,5 +1526,16 @@ int main(int a, char** v) {
   printf("fork: points %lu rays %lu largest start %d; branches %lu (%lu with crossings), moves %.3g\n", tl.points,
          tl.rays, tl.maxk, lruns, lhruns, (double)lsteps);
   printf("one-distance families: quick %lu, slow %lu\n", quick, slowc);
+  printf("delay at most %ld R + %ld: sets %lu, families %lu, split %lu, exact runs %lu; closest: %ld at R = %ld, that is %ld:",
+         BS, BC, bsets, bfams, bsplit, bexact, bestE, bestR, bestE - BS * bestR);
+  for (int i = 0; i < bestN; i++) printf(" (%d,%d)", bestC[i].x, bestC[i].y);
+  puts("");
+#ifdef TEST_FAR
+  printf("far test: units %lu, pairs walked %lu, sets looked up %lu (%lu beyond 200), missing %lu, families dropped %lu\n",
+         farUnits, farPairs, farSets, farBeyond, farMissing, farDropped);
+#endif
+#ifdef TEST_DELAY
+  printf("delay test: members simulated %ld (%ld with 2 or 3 distances), exactly as predicted %ld\n", dtAll, dtMany, dtExact);
+#endif
   printf("largest period %d; runs %lu; moves %.3g\n", maxM, runs, (double)steps);
 }
