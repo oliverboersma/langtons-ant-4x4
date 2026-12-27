@@ -95,20 +95,21 @@ lake build Box5       # about 15 minutes on 4 cores
 
 ## 6×6: the proof is written, the computation is not done
 
-**`langton_6x6` is not a theorem yet.** `Box6.lean` states it, with the exact bound of 500,148 moves, and derives it from 1,536 computations that nobody has run in full. Kenichi Osaki found the result and the slowest start by a [GPU search](https://github.com/To-marigi/langtons-ant-highway/tree/f3af007/box6_all).
+**`langton_6x6` is not a theorem yet.** `Box6.lean` states it, with the exact bound of 500,148 moves, and derives it from 1,536 computations that nobody has run in full. **You can help: [HELP-6x6.md](HELP-6x6.md).** Kenichi Osaki found the result and the slowest start by a [GPU search](https://github.com/To-marigi/langtons-ant-highway/tree/f3af007/box6_all).
 
 * **What is left.** 6 × 2^36 = 412,316,860,416 exit states, in 1,536 parts of 2^28. At the measured speed that is about 2,000 core-hours. The parts don't depend on each other, so they can be built on different machines.
-* **What Lean already checks.** That the ant leaves a 6×6 square after at most 164 moves (`Stay6.lean`), that the slowest exit state is on the highway after 500,146 moves, and that the slowest start isn't on a highway after 500,147.
+* **What Lean already proves.** If all 1,536 parts hold, every start in a 6×6 square is on the highway after 500,148 moves (`langton_6x6_of_parts` in `Of6.lean`). And that number can't be lowered (`langton_6x6_sharp`), which doesn't depend on the parts.
+* **What it checks for that.** That the ant leaves a 6×6 square after at most 164 moves (`Stay6.lean`), that the slowest exit state is on the highway after 500,146 moves, and that the slowest start isn't on a highway after 500,147.
 * **How the exact bound follows.** Each part shows that its exit states, except the slowest one, are on the highway 449,280 moves after the exit. The slowest needs 500,146, and three moves before that exit the ant was outside the square. So a start in the square takes at most two moves to get there: 2 + 500,146 = 500,148.
 
 ```bash
 python3 make_sweep6.py            # writes the parts, which are not in the repository
-lake build Stay6                  # about half a minute
+lake build Of6                    # everything except the parts, about half a minute
 lake build Sweep6.C2P181          # one part: column 2, part 181
 lake build Box6                   # everything
 ```
 
-`Box6.lean`, `Stay6.lean`, `Ant/Box6Def.lean` and `make_sweep6.py` were written with Claude (Anthropic).
+`Box6.lean`, `Of6.lean`, `Stay6.lean`, `Ant/Box6Def.lean`, `make_sweep6.py` and `six.py` were written with Claude (Anthropic).
 
 ## Up to four black squares near the ant
 

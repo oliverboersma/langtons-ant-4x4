@@ -1,0 +1,8 @@
+6x6 parts report, version 1
+name: Oliver Boersma
+files: f1dc91f956bc6bfa
+lean: leanprover/lean4:v4.36.0
+system: Linux x86_64
+finished: 693
+count: 1
+core-hours: 1.3 for 1 timed parts
