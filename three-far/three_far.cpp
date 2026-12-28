@@ -748,11 +748,8 @@ static bool periodic(const Fam& F, long T, const long* dT, const long* y) {
       for (int c = 0; c < per[2]; c++)
         if (T + a * d0 + b * d1 + c * d2 > J(y[0] + a * y[1] + b * y1 + c * y2)) return false;
   if (sharp && F.d == 1 && T == J(y[0]) && (y[0] - 399) % PER == 0 && y[1] % PER == 0 && d0 == y[1] / PER * RISE &&
-      rad(F.c, F.n) == y[0]) {
-    P m[3]; /* R is this coordinate for all n if it is so for two members */
-    for (int j = 0; j < F.n; j++) m[j] = F.mv[0] >> j & 1 ? P{F.c[j].x + F.u[0].x, F.c[j].y + F.u[0].y} : F.c[j];
-    if (rad(m, F.n) == y[0] + y[1]) tails.push_back({(int)(y[0] - 399) / PER, (int)y[1] / PER});
-  }
+      rad(F.c, F.n) == y[0] && max(abs(F.u[0].x), abs(F.u[0].y)) <= y[1])
+    tails.push_back({int(y[0] - 399) / PER, int(y[1]) / PER}); /* no coordinate is larger or grows faster: R is y for all n */
   return true;
 }
 static bool affine(const Fam& F, long T, const long* dT) {
