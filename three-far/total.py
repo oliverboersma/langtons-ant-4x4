@@ -20,6 +20,7 @@ print("empty and one-square levels identical in all jobs:",len(fixed)==1);[print
 print("two squares: single sets, one-distance, two-distance",two)
 print("three squares: single sets",tot[0]+fk[0],"one-distance",tot[1]+fk[1]+fk[2],"two-distance",tot[2],"three-distance",tot[3]);print("largest start",mx,mb,"largest period",per,"unread",unread,"moves %.3g"%mv)
 print("jobs that did not check the delay:",unchecked);print("delay compared with J(R): sets %d, families %d (split %d); exact runs %d"%tuple(dl))
-print("every settled set and family had its delay checked:",dl[0]==tot[0]+fk[0]+two[0]+small[0] and dl[1]==tot[1]+fk[1]+fk[2]+tot[2]+tot[3]+two[1]+two[2]+small[1])
+# each time a member is split off a family, that adds at most one set check. So equality means that none is missing
+print("every settled set and family had its delay checked:",dl[0]==tot[0]+fk[0]+two[0]+small[0]+dl[2] and dl[1]==tot[1]+fk[1]+fk[2]+tot[2]+tot[3]+two[1]+two[2]+small[1])
 steps=[0,1,2,3,4,5,6,7,8,9,10,12,16,17,20,29,34,35,39,40,85,117,178,366,374,426,474,476,1043]+list(range(1068,1089,2))
 print("steps of J below R = 1089 reached: %d of %d, not reached:"%(len(hit),len(steps)),sorted(set(steps)-hit));print("tail, k + m n means R = 399 + 46 (k + m n) for all n:",*sorted(tail),"-> all steps from R = 1089 on:","15+1n" in tail)
