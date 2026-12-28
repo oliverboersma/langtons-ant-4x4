@@ -1,18 +1,19 @@
 # At most three black squares, at any distance: an independent check
 
-**Result.** If at most three squares are black at the start, at any distance from the ant and from each other, the ant ends up on the period-104 highway. The highway starts after at most
+**Result.** If at most three squares are black at the start, at any distance from the ant and from each other, the ant ends up on the period-104 highway. Let the ant start at (0, 0), and let R be the largest coordinate of a black square, ignoring signs. Write J(R) for the longest possible delay when all black squares are within R. It is known exactly for every R:
 
-> 730 R + 631,910 moves,
+* From R = 1,089 on, J(R) = 504,386 + 33,580 · ⌊(R − 399) / 46⌋ moves.
+* Below that, J(R) goes up in 39 steps, listed [at the end](#the-steps-below-r--1089).
 
-where the ant starts at (0, 0) and R is the largest coordinate of a black square, ignoring signs (0 for the empty board). The bound is reached: with black squares at (−149, −130), (−151, −141) and (−178, −119) the highway starts after exactly 761,850 moves, and R is 178.
+Here the delay is the first move from which the turns repeat every 104 moves for ever. A simpler bound that follows for all R is 730 R + 631,910 moves. It is reached once, at R = 178.
 
-Qunxing [published both parts first](https://github.com/Mutsu-Saki-841/Langton-Highway), with a computer proof. This folder confirms them with a separate program and no shared code. It is an exhaustive C++ computation, not a Lean proof. **It does not check Qunxing's exact formula for the longest delay at each R**, only this bound for all R.
+Qunxing [published all of this first](https://github.com/Mutsu-Saki-841/Langton-Highway), with a computer proof. This folder confirms it with a separate program and no shared code. It is an exhaustive C++ computation, not a Lean proof.
 
 The program and this text were written with Claude (Anthropic).
 
 ## The full run
 
-All 1,200 jobs finished on 27 December 2026. Every job reported success, with the same bound.
+All 1,200 jobs finished on 28 December 2026, and every job reported success. No start took longer than the formula allows. All 39 steps were reached, and so was the endless part.
 
 | Kind of case, three squares | Settled |
 |---|---|
@@ -21,7 +22,7 @@ All 1,200 jobs finished on 27 December 2026. Every job reported success, with th
 | Families with two free distances | 2,341,758 |
 | Families with three free distances | 13,759 |
 
-The delay was checked for each of these sets and families, and for those with fewer squares. That makes 2,967,183,190 checks of single sets and 147,198,896 of families, exactly as many as there were settled cases. (Every job repeats the few cases with at most one square.) The families overlap, so these are not counts of different starts. The jobs split 1,556,016 pairs and families of pairs between them, and `total.py` checks that each one was handled exactly once, and that no settled case skipped the delay check. The numbers for each job are in [`results.tsv`](results.tsv).
+The delay was compared with the formula for each of these sets and families, and for those with fewer squares: 2,967,183,538 checks of single sets and 147,198,896 of families. (Every job repeats the few cases with at most one square. A family that couldn't be compared as a whole was split, which happened 348 times.) The families overlap, so these are not counts of different starts. The jobs split 1,556,016 pairs and families of pairs between them, and `total.py` checks that each one was handled exactly once, and that no settled case skipped the delay check. The numbers for each job are in [`results.tsv`](results.tsv).
 
 ## How it works
 
@@ -34,7 +35,11 @@ The delay was checked for each of these sets and families, and for those with fe
 * The strip can be long. In the hardest cases the ant works its way out along its own old trail, and the pattern repeats only after many steps of the distance. The distances then have to be split by remainder, into up to 60 classes, and each class gets its own strip.
 * With two or three free distances the strips are repeated one after the other. The program checks that they don't interfere.
 
-**The delay.** Every strip that is put in adds the same number of moves, so in a family the latest possible start of the highway grows by a fixed amount per step of each distance. R grows too. The program checks that the bound holds for the smallest member and that it grows at least as fast as the delay in every direction, which settles the whole family. For R it uses one coordinate, or an average of two or three, since R is at least as large as any of these. For a single set it compares the bound with the move at which the highway was certified, and works out the exact start only if that isn't enough. That was needed once in the whole run, for the three squares above.
+**The delay.** Every strip that is put in adds the same number of moves, so in a family the latest possible start of the highway grows by a fixed amount per step of each distance. R grows too. The formula J(R) is a staircase, so the program looks for a straight line that stays below the staircase and above the delays of the whole family. For R it uses one coordinate, or an average of two or three, since R is at least as large as any of these. From R = 1,089 on, the staircase itself repeats: 46 further out it is 33,580 higher. There a family that moves along with one coordinate can be compared exactly, with finitely many cases. If neither works, the smallest members are split off and looked at one by one.
+
+For a single set the program compares J(R) with the move at which the highway was certified. If that isn't smaller, it works out the exact start.
+
+**The formula is reached.** That no start is later than J(R) only makes J(R) a bound. So the program also notes every step at which some set, with exactly that R, starts at exactly J(R) moves. Below R = 1,089 these are single sets. From there on it is one endless family: black squares at (−1089 − 46n, −1070 − 46n), (−1068 − 46n, −1079 − 46n) and (−21, 38). For every n ≥ 0 its delay is exactly the formula at R = 1,089 + 46n, which is where each new step begins.
 
 **Certificates.** Each run ends when the ant is in a known phase of the highway and every square the highway will still read, until it is clear of everything visited, has the right colour.
 
@@ -52,8 +57,10 @@ If the program can't settle something, it stops with a message. It never skips a
 
 * **Far away.** `far.cpp` simulated 8,000 random sets of three squares with a plain simulator. In 7,912 of them a square was more than 200 away. All reached the highway.
 * **Far away, coverage.** `test_far.h` walks random pairs of far-apart black squares with a plain simulation, and looks up every possible third square among the cases the program settled. Of 1,714,348 sets, 1,413,335 of them with a square more than 200 away, none was missing. As a control, the test was repeated with about one in 50 families left out on purpose, and then 27,283 of 1,218,975 sets were missing. This covers 55 families of pairs, a small sample.
-* **The delay, against simulation.** `test_delay.h` simulates random members of the families and compares the exact start with the prediction. An earlier version of this test simulated about 7,300 members, and this one 1,172. None started later than predicted, and over 90% started exactly as predicted.
-* **The delay, with a wrong bound.** With 631,909 in place of 631,910, the job that holds the three squares above stops at exactly those squares. The program also gives the same start as Qunxing for all 39 published record starts.
+* **The delay, against simulation.** `test_delay.h` simulates random members of the families and compares the exact start with the prediction. An earlier version of this test simulated about 7,300 members, and this one 1,172. With the program as it is now, one such test simulated 760 members, of which 729 started exactly as predicted. None of all these started later than predicted.
+* **The delay, with a wrong formula.** `LOWER=k` lowers step number k of the formula by a single move, counting from 0 at R = 0. With the step at R = 178 lowered (`LOWER=22`, job 1079), the program stops at black squares (−149, −130), (−151, −141) and (−178, −119), which start after exactly 761,850 moves. `LOWER=40` lowers the whole endless part, and with that job 109 stops at the first member of the endless family.
+* **The steps, by a plain simulator.** `starts.cpp` shares no code with the program. It runs one set for each of the 39 steps, and nine members of the endless family up to R = 3,159. All 48 start exactly where the formula says.
+* **The comparison with the staircase.** In 20,000 random lines the program's lowest distance to the staircase was right each time. Of 53,020 random families that it accepted, none had a member above the formula when their members were tried one by one. (This test isn't in the folder.)
 * **Two squares.** The same method gives 506 families of pairs with two free distances. Qunxing's table also has 506.
 
 ## What it rests on
@@ -67,13 +74,19 @@ If the program can't settle something, it stops with a message. It never skips a
 ```bash
 g++ -O3 -march=native -std=c++17 -w -o three_far three_far.cpp
 mkdir -p out
-seq 0 1199 | xargs -P 4 -I{} sh -c './three_far 3 1200 {} 1 16 > out/{}.txt'   # about 41 core-hours
+seq 0 1199 | xargs -P 4 -I{} sh -c './three_far 3 1200 {} 1 16 > out/{}.txt'   # about 45 core-hours
 python3 total.py out 1200                                                     # adds up and checks the jobs
 ```
 
-The jobs were run twice. The first run, on 26 December, checked only that every start reaches the highway. The second run also checked the delay, and settled exactly the same number of sets and families in every job. `results.tsv` is from the second run.
+The jobs were run three times, and all three settled exactly the same number of sets and families in every job. The first run, on 26 December, checked only that every start reaches the highway. The second, on 27 December, also checked the bound 730 R + 631,910. The third checked the exact formula. `results.tsv` is from the third run.
 
-In the second run, job 612 first stopped at a family that the delay check couldn't settle: its three squares move in three different directions, and the check only used averages of two coordinates. The family is far below the bound. Averages of three were added, job 612 was run again, and so were all jobs not yet started: 397 jobs in total. The other 803 had already passed without the addition, or were running and passed. The program here is the later version with more comments, options and the two tests; it gave the same output on two small jobs and on the full computation for two squares.
+The program here is slightly newer than the one that did the third run. When it reports the endless family it now asks for more: that no other coordinate can overtake the one that gives R. The family passes this too, and nothing else in the computation changed. It gave the same output on the full computation for two squares and on three of the 1,200 jobs, among them the one with the endless family.
+
+The record sets with the plain simulator:
+
+```bash
+g++ -O2 -std=c++17 -o starts starts.cpp && ./starts
+```
 
 The two random tests:
 
@@ -90,3 +103,26 @@ The brute-force test for one first square:
 g++ -O3 -march=native -std=c++17 -w -o brute brute.cpp
 RM=26 L1=300 OUT=sets.bin ./three_far 3 1 0 1 16 && ./brute 26 300 0 sets.bin
 ```
+
+## The steps below R = 1,089
+
+The longest delay for each R is the entry of the last step not beyond R.
+
+| R | Delay | R | Delay | R | Delay |
+|---|---|---|---|---|---|
+| 0 | 9,978 | 20 | 357,650 | 1,043 | 974,506 |
+| 1 | 41,982 | 29 | 370,138 | 1,068 | 975,178 |
+| 2 | 49,695 | 34 | 388,532 | 1,070 | 976,010 |
+| 3 | 85,742 | 35 | 394,580 | 1,072 | 976,842 |
+| 4 | 117,521 | 39 | 408,838 | 1,074 | 977,674 |
+| 5 | 161,285 | 40 | 452,471 | 1,076 | 978,506 |
+| 6 | 173,538 | 85 | 513,453 | 1,078 | 979,338 |
+| 7 | 185,768 | 117 | 522,474 | 1,080 | 980,170 |
+| 8 | 191,561 | 178 | 761,850 | 1,082 | 981,002 |
+| 9 | 219,366 | 366 | 766,069 | 1,084 | 981,834 |
+| 10 | 237,885 | 374 | 852,059 | 1,086 | 982,666 |
+| 12 | 271,003 | 426 | 866,067 | 1,088 | 983,498 |
+| 16 | 284,829 | 474 | 903,435 |  |  |
+| 17 | 313,588 | 476 | 970,254 |  |  |
+
+R = 0 is the case with at most the ant's own square black. The empty board gives 9,977, and a black square under the ant gives 9,978.
