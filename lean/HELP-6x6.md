@@ -2,7 +2,7 @@
 
 **What this is about.** Put Langton's ant and all black squares inside a 6×6 square, in any way. Kenichi Osaki found by a [GPU search](https://github.com/To-marigi/langtons-ant-highway/tree/main/box6_all) that the ant always ends up on the highway, after at most 500,148 moves. We want to prove that in Lean. The proof is written, but it needs a big computation: 1,536 separate parts of about 80 to 90 minutes each on one core, a little over 2,000 core-hours. You can do as many or as few as you like.
 
-**You need** a 64-bit computer that can run for a few hours, Python 3.8 or newer, git, and about 4 GB of disk space, mostly for Lean itself. The commands were tested on Linux only. macOS and Windows should work too, but nobody has tried yet.
+**You need** a 64-bit computer that can run for a few hours, Python 3.8 or newer, git, and about 4 GB of disk space, mostly for Lean itself. The commands were tested on Linux, and Kenichi Osaki ran `six.py test` on Windows 11 without changes. macOS should work too, but nobody has tried yet.
 
 ## 1. Ask for a range
 

@@ -1,11 +1,11 @@
-// Three black squares at any distance always lead Langton's ant to the period-104 highway, and the highway starts after
-// at most 730 R + 631910 moves, where R is the largest coordinate (in size) of a black square: the computation.
+// Three black squares at any distance always lead Langton's ant to the period-104 highway, and for every R the longest delay
+// with all black squares within R is Qunxing's J(R): the computation. J(R) is at most 730 R + 631910.
 // Method, checks and limits: see README.md in this folder. Written with Claude (Anthropic). MIT licence.
 //
 //   g++ -O3 -march=native -std=c++17 -w -o three_far three_far.cpp
 //   ./three_far 3 JOBS JOB 1 16      one of JOBS jobs. Exit code 0 and a last line "largest period ..." mean: all proved.
 //   ./three_far 2 1 0 1 16           at most two squares, everything in one job
-//   BS=730 BC=631909 ./three_far ... another bound BS * R + BC on the delay
+//   LOWER=22 ./three_far ...         control: step number 22 of J lowered by one move (0 to 39; 40: the tail)
 //   SETS=file ./three_far 3          only prints the exact start of the highway for each line "x y x y x y" of the file
 //
 // Anything the program can't settle stops it with a message and exit code 3. Nothing is skipped silently.
@@ -605,13 +605,39 @@ static bool leaf(Wk s, P& drift, int* lo, int* hi, int* slo, int* shi) {
   g[s.p] = 0;
   return ok && (!HASH || stop >= 0);
 }
-/* ---- the delay: the highway starts after at most BS * R + BC moves, R = largest coordinate of a black square ----
-   "Start" means the first move from which the turns repeat every 104 moves for ever. */
-static long BS = 730, BC = 631910;
+/* ---- the delay: the highway starts after at most J(R) moves, R = largest coordinate of a black square ----
+   "Start" means the first move from which the turns repeat every 104 moves for ever.
+   J is Qunxing's staircase: J(R) is the entry of the last step not beyond R, and 504386 + 33580 floor((R - 399) / 46) from
+   R = 1089 on. Every settled case is compared with it. Cases that reach a step at its own R are noted: together they show that
+   J(R) is the longest delay for every R, not only a bound. */
+enum { NS = 40, TAIL = 1089, PER = 46, RISE = 33580 };
+static const int SR[NS] = {0,   1,   2,   3,   4,   5,   6,    7,    8,    9,    10,   12,   16,   17,
+                           20,  29,  34,  35,  39,  40,  85,   117,  178,  366,  374,  426,  474,  476,
+                           1043, 1068, 1070, 1072, 1074, 1076, 1078, 1080, 1082, 1084, 1086, 1088};
+static long SE[NS] = {9978,   41982,  49695,  85742,  117521, 161285, 173538, 185768, 191561, 219366,
+                      237885, 271003, 284829, 313588, 357650, 370138, 388532, 394580, 408838, 452471,
+                      513453, 522474, 761850, 766069, 852059, 866067, 903435, 970254, 974506, 975178,
+                      976010, 976842, 977674, 978506, 979338, 980170, 981002, 981834, 982666, 983498};
+static long TC = 504386;
+static long Jt[TAIL];
+static void makeJ() {
+  for (int k = 0; k < NS; k++)
+    for (int r = SR[k]; r < TAIL; r++) Jt[r] = SE[k];
+}
+static long J(long R) { return R < TAIL ? Jt[R] : TC + RISE * ((R - 399) / PER); }
+/* min over x >= x0 of q * J(x) - p * (x - x0), for 0 <= p / q <= 730: the ends of the steps are enough, and one in the tail */
+static long lowest(long p, long q, long x0) {
+  long m = q * J(x0);
+  for (int k = 0; k < NS; k++)
+    if (SR[k] > x0) m = min(m, q * J(SR[k] - 1) - p * (SR[k] - 1 - x0));
+  if (x0 < TAIL) m = min(m, q * J(TAIL - 1) - p * (TAIL - 1 - x0));
+  long e = x0 < TAIL ? TAIL + PER - 1 : x0 + PER - 1 - (x0 - TAIL) % PER;
+  return min(m, q * J(e) - p * (e - x0));
+}
 static u64 bsets, bfams, bexact, bsplit;
-static long bestE = -1, bestR = 0;
-static P bestC[3];
-static int bestN;
+static bool hit[NS];                  // step k is reached by a set with R = SR[k]
+static bool sharp;                    // the family now checked starts exactly at T + sum n_i dT_i
+static vector<array<int, 2>> tails;   // k, m: the steps k, k + m, k + 2m, ... of the tail are reached
 static vector<int> mp;                 // path of the run in sweepPoint or sweepRay
 static int rad(const P* c, int n) {
   int R = 0;
@@ -660,23 +686,23 @@ static long exactStart(const P* c, int n) {
   long T = end - 104;
   while (T > 0 && turn[T - 1] == turn[T - 1 + 104]) T--;
   if (T > end - 208) die("exactStart: the certified highway doesn't repeat");
-  long R = rad(c, n);
-  if (bestE < 0 || T - BS * R > bestE - BS * bestR) {
-    bestE = T, bestR = R, bestN = n;
-    for (int i = 0; i < n; i++) bestC[i] = c[i];
-  }
   return T;
 }
 /* one set, on the highway after at most T moves */
 static void boundSet(const P* c, int n, long T) {
   bsets++;
-  long lim = BS * rad(c, n) + BC;
-  if (T <= lim) return;
+  int R = rad(c, n);
+  long lim = J(R);
+  if (T < lim) return;
   long e = exactStart(c, n);
   if (e > lim) {
     for (int i = 0; i < n; i++) printf(" (%d,%d)", c[i].x, c[i].y);
-    die(" DELAY BOUND FAILS: start %ld, limit %ld", e, lim);
+    die(" DELAY BOUND FAILS: start %ld, limit %ld at R = %d", e, lim, R);
   }
+  if (e < lim) return;
+  for (int k = 0; k < NS; k++)
+    if (SR[k] == R) hit[k] = true;
+  if (R >= TAIL && (R - 399) % PER == 0) tails.push_back({(R - 399) / PER, 0});
 }
 /* moves in the strip z0 <= S < z0 + st, and the last time there, on the path a[0..na) followed by b[0..nb) */
 static long inStrip(const int* a, size_t na, const int* b, size_t nb, int ax, int z0, int st, long& last) {
@@ -694,11 +720,40 @@ static long inStrip(const int* a, size_t na, const int* b, size_t nb, int ax, in
   }
   return n;
 }
-/* Family F, on the highway after at most T + sum n_i dT_i moves. Is that at most BS * R + BC for all n_i >= 0?
-   R is at least every coordinate, and at least every average of two or three of them. Sufficient: one of these does it at n = 0
-   and grows fast enough in every direction. */
+/* Family F, on the highway after at most T + sum n_i dT_i moves. Is that at most J(R) for all n_i >= 0?
+   Let y / D be a coordinate or an average of two or three of them. Then R >= y / D. If y grows in every direction, let p / q be
+   the smallest slope with p / q * (growth of y / D) >= dT_i for all i. J stays above a line of this slope that touches it from
+   below, and it is enough to compare with that line. */
+static bool under(const Fam& F, long T, const long* dT, const long* y, long D) {
+  long p = 0, q = 1;
+  for (int i = 0; i < F.d; i++) {
+    if (y[i + 1] < 0 || D * dT[i] > 730 * y[i + 1]) return false;
+    if (dT[i] && (__int128)D * dT[i] * q > (__int128)p * y[i + 1]) p = D * dT[i], q = y[i + 1];
+  }
+  long g = std::gcd(p, q), x0 = y[0] <= 0 ? 0 : (y[0] + D - 1) / D;
+  p /= g, q /= g;
+  return (__int128)D * lowest(p, q, x0) + (__int128)p * (y[0] - x0 * D) > (__int128)D * q * T; /* ties are looked at one by one */
+}
+/* The same with one coordinate y >= 1089, exactly: J(x + 46) = J(x) + 33580 there, so finitely many n_i are enough. */
+static bool periodic(const Fam& F, long T, const long* dT, const long* y) {
+  if (y[0] < TAIL) return false;
+  int per[3] = {1, 1, 1};
+  for (int i = 0; i < F.d; i++) {
+    if (y[i + 1] < 0 || dT[i] > 730 * y[i + 1]) return false;
+    if (y[i + 1]) per[i] = PER / std::gcd((long)PER, y[i + 1]);
+  }
+  long d0 = dT[0], d1 = F.d > 1 ? dT[1] : 0, d2 = F.d > 2 ? dT[2] : 0, y1 = F.d > 1 ? y[2] : 0, y2 = F.d > 2 ? y[3] : 0;
+  for (int a = 0; a < per[0]; a++)
+    for (int b = 0; b < per[1]; b++)
+      for (int c = 0; c < per[2]; c++)
+        if (T + a * d0 + b * d1 + c * d2 > J(y[0] + a * y[1] + b * y1 + c * y2)) return false;
+  if (sharp && F.d == 1 && T == J(y[0]) && (y[0] - 399) % PER == 0 && y[1] % PER == 0 && d0 == y[1] / PER * RISE &&
+      rad(F.c, F.n) == y[0] && max(abs(F.u[0].x), abs(F.u[0].y)) <= y[1])
+    tails.push_back({int(y[0] - 399) / PER, int(y[1]) / PER}); /* no coordinate is larger or grows faster: R is y for all n */
+  return true;
+}
 static bool affine(const Fam& F, long T, const long* dT) {
-  long v[12][4];
+  long v[12][4], y[4];
   int k = 0;
   for (int j = 0; j < F.n; j++)
     for (int e = 0; e < 4; e++, k++) {
@@ -707,12 +762,13 @@ static bool affine(const Fam& F, long T, const long* dT) {
       for (int i = 0; i < F.d; i++) v[k][i + 1] = F.mv[i] >> j & 1 ? sg * (e < 2 ? F.u[i].x : F.u[i].y) : 0;
     }
   for (int a = 0; a < k; a++)
-    for (int b = a; b < k; b++)
-      for (int z = b == a ? 32 : 1; z <= (b == a ? 32 : 31); z++) {
-        bool ok = BS * (z * v[a][0] + (32 - z) * v[b][0]) + 32 * (BC - T) >= 0;
-        for (int i = 0; i < F.d && ok; i++) ok = BS * (z * v[a][i + 1] + (32 - z) * v[b][i + 1]) >= 32 * dT[i];
-        if (ok) return true;
-        if (F.d < 2 && b != a) break; /* averages only help with several distances */
+    if (under(F, T, dT, v[a], 1) || periodic(F, T, dT, v[a])) return true;
+  if (F.d < 2) return false; /* averages only help with several distances */
+  for (int a = 0; a < k; a++)
+    for (int b = a + 1; b < k; b++)
+      for (int z = 1; z <= 31; z++) {
+        for (int i = 0; i <= F.d; i++) y[i] = z * v[a][i] + (32 - z) * v[b][i];
+        if (under(F, T, dT, y, 32)) return true;
       }
   if (F.d < 3) return false;
   /* three squares that each move on their own need an average of three coordinates, weights in eighths */
@@ -721,10 +777,8 @@ static bool affine(const Fam& F, long T, const long* dT) {
       for (int c = b + 1; c < k; c++)
         for (int p = 1; p <= 6; p++)
           for (int q = 1; p + q <= 7; q++) {
-            int o = 8 - p - q;
-            bool ok = BS * (p * v[a][0] + q * v[b][0] + o * v[c][0]) + 8 * (BC - T) >= 0;
-            for (int i = 1; i <= 3 && ok; i++) ok = BS * (p * v[a][i] + q * v[b][i] + o * v[c][i]) >= 8 * dT[i - 1];
-            if (ok) return true;
+            for (int i = 0; i <= 3; i++) y[i] = p * v[a][i] + q * v[b][i] + (8 - p - q) * v[c][i];
+            if (under(F, T, dT, y, 8)) return true;
           }
   return false;
 }
@@ -767,8 +821,11 @@ static void boundFam(const Fam& F, const P* run, long tc, long last, long back, 
 #ifdef TEST_DELAY
   testDelay(F, run, T, last, back, dT);
 #endif
+  sharp = false;
   if (affine(F, T, dT)) return;
-  T = max(exactStart(run, F.n), last + 1) - back;
+  T = exactStart(run, F.n);
+  sharp = T > last + 1;
+  T = max(T, last + 1) - back;
   if (affine(F, T, dT) || splitBound(F, T, dT, 0)) return;
   showB(F, T, dT);
   die(" delay bound not settled for this family");
@@ -1491,8 +1548,11 @@ int main(int a, char** v) {
     L1 = atoi(getenv("L1"));
     df = fopen(getenv("OUT"), "wb");
   }
-  if (getenv("BC")) BC = atol(getenv("BC"));
-  if (getenv("BS")) BS = atol(getenv("BS"));
+  if (getenv("LOWER")) { /* control: step k of J lowered by one move, 40 is the tail */
+    int k = atoi(getenv("LOWER"));
+    k < NS ? SE[k]-- : TC--;
+  }
+  makeJ();
   reference();
   for (int i = 0; i < LN; i++) {
     la[i].g = (u8*)aligned_alloc(4096, W * W + 4096 * (i + 1));
@@ -1526,9 +1586,13 @@ int main(int a, char** v) {
   printf("fork: points %lu rays %lu largest start %d; branches %lu (%lu with crossings), moves %.3g\n", tl.points,
          tl.rays, tl.maxk, lruns, lhruns, (double)lsteps);
   printf("one-distance families: quick %lu, slow %lu\n", quick, slowc);
-  printf("delay at most %ld R + %ld: sets %lu, families %lu, split %lu, exact runs %lu; closest: %ld at R = %ld, that is %ld:",
-         BS, BC, bsets, bfams, bsplit, bexact, bestE, bestR, bestE - BS * bestR);
-  for (int i = 0; i < bestN; i++) printf(" (%d,%d)", bestC[i].x, bestC[i].y);
+  printf("delay at most J(R): sets %lu, families %lu, split %lu, exact runs %lu; steps reached:", bsets, bfams, bsplit, bexact);
+  for (int k = 0; k < NS; k++)
+    if (hit[k]) printf(" %d", SR[k]);
+  sort(tails.begin(), tails.end());
+  tails.erase(unique(tails.begin(), tails.end()), tails.end());
+  printf("; tail:");
+  for (auto& t : tails) printf(" %d+%dn", t[0], t[1]);
   puts("");
 #ifdef TEST_FAR
   printf("far test: units %lu, pairs walked %lu, sets looked up %lu (%lu beyond 200), missing %lu, families dropped %lu\n",
