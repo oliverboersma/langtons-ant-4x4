@@ -139,7 +139,7 @@ struct Run {
   size_t ntail;
   int x0, x1, y0, y1;
 };
-static u64 hs[2][2 * W + 8];
+static u64 hs[2][2 * W + 8]; static vector<int> xing[2][2 * W + 8];
 static int tmn[2][2 * W + 8], tmx[2][2 * W + 8];
 static u64 steps, runs;
 static int certify(int x, int y, int h, u64 hist, const Run& r, int& kk, P& dr, const u8* g = ::g) {
@@ -225,7 +225,7 @@ static bool run(Run& r, bool full) {
     for (int a = 0; a < 2; a++) {
       memset(hs[a], 0, sizeof hs[a]);
       for (int i = 0; i < 2 * W + 8; i++) {
-        tmn[a][i] = 1 << 30;
+        xing[a][i].clear(); tmn[a][i] = 1 << 30;
         tmx[a][i] = -(1 << 30);
       }
     }
@@ -300,9 +300,9 @@ static bool run(Run& r, bool full) {
       int s0 = max(x + y, X + Y), s1 = max(x - y, X - Y) + W; /* boundary s: between s-1 and s */
       int w0 = min(x - y, X - Y) + W, w1 = min(x + y, X + Y); /* smaller transverse coordinate of the move */
       hs[0][s0] = (hs[0][s0] ^ (u64)(w0 * 4 + h + 1)) * 0xD6E8FEB86659FD93ull;
-      hs[0][s0] ^= hs[0][s0] >> 32;
+      hs[0][s0] ^= hs[0][s0] >> 32; xing[0][s0].push_back(w0 * 4 + h + 1);
       hs[1][s1] = (hs[1][s1] ^ (u64)(w1 * 4 + h + 1)) * 0xD6E8FEB86659FD93ull;
-      hs[1][s1] ^= hs[1][s1] >> 32;
+      hs[1][s1] ^= hs[1][s1] >> 32; xing[1][s1].push_back(w1 * 4 + h + 1);
       tmn[0][s0] = min(tmn[0][s0], w0);
       tmx[0][s0] = max(tmx[0][s0], w0 + 1);
       tmn[1][s1] = min(tmn[1][s1], w1);
@@ -385,7 +385,7 @@ static bool chain(const Fam& F, const Run& r, int i, int m0, Chain& C) {
         if (l + st > u) break;
         static int len[2 * W + 64];
         for (int a = u; a >= l; a--) {
-          len[a] = (a + st <= u && hs[ax][a] == hs[ax][a + st] && hs[ax][a]) ? len[a + st] + 1 : 0;
+          len[a] = (a + st <= u && hs[ax][a] == hs[ax][a + st] && hs[ax][a] && xing[ax][a] == xing[ax][a + st]) ? len[a + st] + 1 : 0;
           if (len[a]) {
             double cost = -(double)len[a] * m + 3.0 * m;
             if (cost < best) {
@@ -727,7 +727,7 @@ static long inStrip(const int* a, size_t na, const int* b, size_t nb, int ax, in
 static bool under(const Fam& F, long T, const long* dT, const long* y, long D) {
   long p = 0, q = 1;
   for (int i = 0; i < F.d; i++) {
-    if (y[i + 1] < 0 || D * dT[i] > 730 * y[i + 1]) return false;
+    if (dT[i] < 0) return false; if (y[i + 1] < 0 || D * dT[i] > 730 * y[i + 1]) return false;
     if (dT[i] && (__int128)D * dT[i] * q > (__int128)p * y[i + 1]) p = D * dT[i], q = y[i + 1];
   }
   long g = std::gcd(p, q), x0 = y[0] <= 0 ? 0 : (y[0] + D - 1) / D;
