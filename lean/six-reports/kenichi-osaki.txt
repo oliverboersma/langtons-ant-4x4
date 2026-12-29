@@ -1,0 +1,8 @@
+6x6 parts report, version 1
+name: Kenichi Osaki
+files: f1dc91f956bc6bfa
+lean: leanprover/lean4:v4.36.0
+system: Windows AMD64
+finished: 0-23
+count: 24
+core-hours: 23.5 for 24 timed parts
