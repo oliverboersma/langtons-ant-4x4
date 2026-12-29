@@ -223,3 +223,6 @@ theorem langton_5x5_sharp :
   exact dirs_toState worst5I_dirs
 
 end Ant
+#print axioms Ant.langton_5x5
+#print axioms Ant.langton_5x5_bound
+#print axioms Ant.langton_5x5_sharp
