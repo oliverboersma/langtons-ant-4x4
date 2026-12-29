@@ -729,6 +729,13 @@ static int maxM;
 static u64 lanes_;
 /* every third square for the fixed set r.c */
 static void sweepPoint(Run& r) {
+  if (!run(r, false)) { /* no highway even without a further square: endlessly many squares to try, so none is tried */
+    printf("OPEN: fixed squares and");
+    for (int i = 0; i < r.n; i++) printf(" (%d,%d)", r.c[i].x, r.c[i].y);
+    puts(": no highway, further squares not tried");
+    open_++;
+    return;
+  }
   overflow_ = false;
   int x = O, y = O, h = 0;
   long t = 0, tt = -1;
@@ -776,11 +783,7 @@ static void sweepPoint(Run& r) {
       }
     }
     if (x < 150 || y < 150 || x > W - 150 || y > W - 150 || t > 40000000) {
-      printf("OPEN: fixed squares and");
-      for (int i = 0; i < r.n; i++) printf(" (%d,%d)", r.c[i].x, r.c[i].y);
-      printf(", %ld moves, and further squares not all tried\n", t);
-      open_++;
-      break;
+      die("sweep left the grid");
     }
     int p = y * W + x;
     int c = g[p];
