@@ -29,10 +29,17 @@ and Payden Miller's are
    * `settle.cpp` takes the 2,683,030 squares that it reads before lap 201 of the spiral, up to 824 away from the start. With 2,681,406 of them the ant ends on the highway. With 1,623 it makes a detour, comes back to the walk of S and stays on it for ever. With (-5,-8) it makes a similar spiral of its own.
    * All squares further out belong to 22,354 families, in which the extra square moves outwards together with the spiral (`far.cpp`, `families.txt`). In every family the ant ends on the highway or comes back to S. `cover.cpp` checks that the families leave no square out.
 
+   So we know every extra square on the way of S that doesn't lead to the highway. Bartosz Naskręcki's agent [found the pattern](https://github.com/nasqret/langton/issues/1#issuecomment-8176135712) among the squares within 552 of the ant and asked whether it goes on for ever. It does. There are six single squares, (-7,-9) (-5,-8) (-4,10) (1,12) (3,1) (5,-4), and eight rays, for k = 0, 1, 2, …:
+
+       (-15-4k, -9-4k)   (-9-4k, 6+4k)   (4k, -9-4k)    (10+4k, 8+4k)
+       (-8, -15-4k)      (10+4k, -2)     (-8, -14-4k)   (9+4k, -2)
+
+   The second ray also has (-5,2) at its beginning. Our 1,624 exceptions up to lap 200 are the same squares, one by one, and further out the families that come back to S are exactly these eight rays.
+
    If the ant comes back to S or makes its own spiral, it misses (-3,3) or (-2,9). Together with result 5: **a start with 12 black squares from which the ant visits every square shares at most nine squares with M**, wherever its other squares are. Aussiemini had [searched a box](https://github.com/Aussiemini/langton-spirals/tree/12c34c30c9c9baa342ccd21c76f43b71ae10e900/Cover12) near the start before. Within 10 of the ant, both searches find the same 11 extra squares that the ant reads and that lead to no highway.
 7. **Any eleven squares of M and any two more, anywhere:** the only starts without a highway are M itself and two others, with (7,-6) or (9,-2) in the place of (4,1). **From both the ant visits every square of the plane**, at most 12 times. `thirteen_m.py` proves this from what is known about M.
 
-Results 1 to 7 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Nobody else has reviewed this folder yet. We don't know whether somebody had found the five starts before.
+Results 1 to 7 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Bartosz's agent has [checked results 2 to 7 with programs of its own](https://github.com/nasqret/langton/issues/1#issuecomment-8176135712), result 6 for extra squares within 552 of the ant. For squares very far out the results rest on the programs here, which nobody has repeated yet. The five starts were new to them too.
 
 The programs and this text were written with Claude (Anthropic).
 
@@ -93,7 +100,7 @@ cat cores/*.out | grep OPEN
 python3 thirteen.py                                # the three starts near A, a second
 python3 thirteen_m.py                              # the two starts near M, a second
 g++ -O3 -march=native -std=c++17 -o settle settle.cpp
-seq 0 4095 | xargs -P 4 -I{} ./settle 200 {} 4096  # result 6 up to lap 200, about 20 minutes on four cores
+seq 0 4095 | xargs -P 4 -I{} ./settle 200 {} 4096  # result 6 up to lap 200, about 25 minutes on four cores
 g++ -DWW=3600 -O3 -march=native -std=c++17 -o far far.cpp
 sh families.sh                                     # result 6 further out: proves families.txt again, about 14 minutes on four cores
 g++ -O2 -std=c++17 -o cover cover.cpp
