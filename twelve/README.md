@@ -25,10 +25,10 @@ and Payden Miller's are
 
    **From each of these three the ant visits every square of the plane.** `thirteen.py` proves this from Aussiemini's theorem about A.
 5. **Any ten squares of M and any two more, anywhere:** the only starts without a highway contain Payden Miller's start S with 11 black squares, which is the first nine squares with (4,1) and (0,6). [Its ant](https://github.com/nasqret/langton/issues/1#issuecomment-8112482108) never reaches the highway, but it misses (-3,3) and (-2,9). So **a start with 12 black squares from which the ant visits every square shares at most nine squares with M, or it is S with one more square.**
-6. **S with one more square is not fully settled.** The ant of S walks on for ever in a spiral, and the extra square may be anywhere on its way. `spiral.cpp` tried the 73,274 squares that this ant reads first, all that it comes to within 300,000 moves. With 73,017 of them the ant ends on the highway. With the other 257 it had not visited (-3,3) or (-2,9) after 40 million moves. That is not a proof for these 257, and squares further out were not tried. Aussiemini had [searched a box](https://github.com/Aussiemini/langton-spirals/tree/12c34c30c9c9baa342ccd21c76f43b71ae10e900/Cover12) near the start before, where every start without a highway misses exactly these two squares. Within 10 of the ant, both searches find the same 11 extra squares that the ant reads and that lead to no highway.
+6. **S with one more square is settled up to a distance of 245.** The ant of S walks on for ever in a spiral, and the extra square may be anywhere on its way. `settle.cpp` takes the 268,310 squares that it reads in about its first million moves. With 267,806 of them the ant ends on the highway. With 503 it makes a detour, comes back to the walk of S and stays on it for ever. With (-5,-8) it makes a similar spiral of its own. In the last two cases it misses (-3,3) or (-2,9). All later laps of S stay outside |x|, |y| ≤ 245, so **a start with 12 black squares that contains S and visits every square would need its last square more than 245 away from the ant**, in the larger of the two coordinates. Such squares are still open. Aussiemini had [searched a box](https://github.com/Aussiemini/langton-spirals/tree/12c34c30c9c9baa342ccd21c76f43b71ae10e900/Cover12) near the start before. Within 10 of the ant, both searches find the same 11 extra squares that the ant reads and that lead to no highway.
 7. **Any eleven squares of M and any two more, anywhere:** the only starts without a highway are M itself and two others, with (7,-6) or (9,-2) in the place of (4,1). **From both the ant visits every square of the plane**, at most 12 times. `thirteen_m.py` proves this from what is known about M.
 
-Results 1 to 5 and 7 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Nobody else has reviewed this folder yet. We don't know whether somebody had found the five starts before.
+Results 1 to 7 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Nobody else has reviewed this folder yet. We don't know whether somebody had found the five starts before.
 
 The programs and this text were written with Claude (Anthropic).
 
@@ -44,11 +44,18 @@ From about move 7,500 on, the ant makes exactly the same moves as from A, on the
 
 `thirteen_m.py` does the same for the two starts near M. They meet the walk of M at its move 3,722, with 36 and 30 squares that differ. Here we also need to know when the ant of M leaves the area near the start for the last time. That follows from Aussiemini's `Check.py`, which treats M in the same way as A. We read that program but didn't run it. In a run of 60 million moves of our own, the ant of M was near the start for the last time at move 51,256, long before the end of double lap 12 at move 131,229.
 
+## S with one more square
+
+`settle.cpp` first shows that the walk of S goes on in the same way for ever. The board at the beginning of lap 61 is the board of lap 60 with one more strip of four rows or columns on each side, except near the diagonals, where the ant doesn't come at the strips. The ant crosses the two sides of each strip in exactly the same way. So the strip can be repeated, and every later lap is the one before with one more strip on each side. After that, each extra square is one finite computation: it ends when the ant is on a certain highway, or when it stands where the ant of S stands and the boards differ only in squares that the ant of S never visits again. The comments in the program give the argument in full.
+
+For squares further out the same kind of argument may work, with the extra square moving outwards together with the strips. The outcomes at lap 40 and lap 60 look regular, but many of these ants run back through the inside of the spiral, and we have no proof yet.
+
 ## How it was checked
 
 * **The same program without fixed squares** gives exactly the numbers of `three-far/` for two squares: 1,923,258 single cases, 41,888 families in the last step and 23,741 settled at once.
 * **It finds what is known.** For each of the 78 sets of eleven squares of A it finds A again. For the first nine squares with (9,-2) it finds Aussiemini's exception. For each of the 78 sets of eleven squares of M it finds M again, and it finds S.
 * **A plain simulator.** `check.cpp` shares no code with the program and tests result 2. It ran all 344,865 pairs of extra squares within 14 of the ant. All end on the highway, and in the 202,042 cases where the ant reads both squares, `two_more` had settled exactly this pair. For 40 random first squares, many of them far out on the highway, it looked up 15,999 pairs, 14,128 of them with a square more than 200 away. None was missing. The same test with another set of ten squares of A looked up 16,000 more pairs, and none was missing either.
+* **S with one more square.** `spiral.cpp` is a plain simulation without the argument about the spiral. For the 73,274 squares that the ant of S reads in its first 300,000 moves it finds 257 that don't reach the highway in 40 million moves. These are the same number as in `settle.cpp`: 256 that come back to S, and (-5,-8). With a rule for coming back that is too strict, or a wrong highway speed, `settle.cpp` leaves cases open, and with a strip in the wrong place it stops.
 * **Control.** With about one in 50 families left out on purpose, 232 of 15,999 pairs were missing.
 
 ## What it rests on
@@ -69,8 +76,10 @@ seq 0 285 | xargs -P 4 -I{} sh -c './two_more cores/{}.txt 2 1 0 > cores/{}.out'
 cat cores/*.out | grep OPEN
 python3 thirteen.py                                # the three starts near A, a second
 python3 thirteen_m.py                              # the two starts near M, a second
+g++ -O3 -march=native -std=c++17 -o settle settle.cpp
+seq 0 63 | xargs -P 4 -I{} ./settle 60 {} 64       # result 6, about 1 minute on four cores
 g++ -O3 -march=native -std=c++17 -o spiral spiral.cpp
-seq 0 5 | xargs -P 4 -I{} ./spiral 300000 {} 6     # result 6, about 3 minutes in total; LIST=1 prints the 257
+seq 0 5 | xargs -P 4 -I{} ./spiral 300000 {} 6     # the plain check of result 6, about 3 minutes in total
 ```
 
 The test with the plain simulator:
