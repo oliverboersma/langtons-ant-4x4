@@ -96,3 +96,7 @@ theorem blank_builds_highway : ∃ T v, Diagonal v ∧ StandardHighwayFrom blank
   langton_4x4 blank 0 0 (by simp [InSquare, blank]) (by simp [blank])
 
 end Ant
+#print axioms Ant.langton_4x4
+#print axioms Ant.langton_4x4_bound
+#print axioms Ant.langton_4x4_sharp
+#print axioms Ant.blank_builds_highway
