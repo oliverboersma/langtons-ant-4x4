@@ -504,3 +504,6 @@ theorem near4_sharp :
   exact dirs_toState worst4I_dirs
 
 end Ant
+#print axioms Ant.near4_highway
+#print axioms Ant.near4_bound
+#print axioms Ant.near4_sharp
