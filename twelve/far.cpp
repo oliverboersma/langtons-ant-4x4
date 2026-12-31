@@ -123,7 +123,7 @@ struct Tri {
 };
 struct Sol {
   vector<int> t;
-  V2 start, x, end;
+  V2 start = {0, 0}, x = {0, 0}, end = {0, 0};
   vector<V2> low;
 };  // copies of every cut that one step adds; shifts in units H
 static vector<short> mask9(W* W);
