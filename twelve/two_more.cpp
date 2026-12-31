@@ -1,4 +1,4 @@
-// Langton's ant with a fixed set of black squares and up to two more, each of them anywhere: does it always reach the
+// Langton's ant with a fixed set of black squares and up to two or three more, each of them anywhere: does it always reach the
 // period-104 highway? Method, checks and limits: see README.md in this folder. It is the program of ../three-far with fixed
 // black squares added and the delay taken out. Written with Claude (Anthropic). MIT licence.
 //
@@ -8,6 +8,8 @@
 //                                            the first one within BOX, or read before move BEFORE by the fixed squares
 //                                            alone; the second one anywhere
 //   ./two_more core.txt 1 1 0                one extra square, anywhere
+//   ./two_more nine.txt 3 JOBS JOB           three extra squares, all of them anywhere
+//   g++ ... -DTEST_FAR -o test_far two_more.cpp   a test of the coverage with three extra squares, see test_far.h
 //
 // core.txt lists the fixed squares, "x y" on each line: x east, y north, the ant at (0,0) facing north.
 // White: right, black: left. A start for which no highway is found is printed as OPEN and counted. Anything else the program
@@ -460,7 +462,14 @@ static bool compatible(const Fam& F, Chain* C) {
 static int RM = 0;
 static FILE* df;
 static FILE* cf; /* test: every settled set and family, ten 16-bit numbers each */
+#ifdef TEST_FAR
+static vector<Fam> covered; /* everything settled since the last pair or family of pairs was started */
+#endif
 static void emit(const Fam& F) {
+#ifdef TEST_FAR
+  covered.push_back(F);
+  return;
+#endif
   if (cf) {
     short z[10] = {};
     for (int j = 0; j < F.n; j++) z[2 * j] = F.c[j].x, z[2 * j + 1] = F.c[j].y;
@@ -1023,12 +1032,19 @@ static void sweepRay(const Fam& F, const Run& r, const Chain& C, int keep, vecto
   for (int p : touched) g[p] = 0;
   for (P f : FX) g[(O + f.y) * W + O + f.x] = 0;
 }
+#ifdef TEST_FAR
+#include "test_far.h"
+#endif
 static void child(const Fam& F) {
   if (F.n == NMAX - 1) {
     u64 z = jobc++;
     z = (z ^ z >> 13) * 0x9E3779B97F4A7C15ull;
     z ^= z >> 31;
     if (z % JOBS != (u64)JOB) return;
+#ifdef TEST_FAR
+    testFar(F);
+    return;
+#endif
     taken++;
   }
   discharge(F);
@@ -1238,7 +1254,7 @@ static void discharge(const Fam& F) {
     }
 }
 int main(int a, char** v) {
-  if (a < 5) die("usage: two_more core.txt 1|2 JOBS JOB");
+  if (a < 5) die("usage: two_more core.txt 1|2|3 JOBS JOB");
   FILE* f = fopen(v[1], "r");
   if (!f) die("no file %s", v[1]);
   P p;
@@ -1258,6 +1274,9 @@ int main(int a, char** v) {
     df = fopen(getenv("OUT"), "wb");
   }
   if (getenv("COVER")) cf = fopen(getenv("COVER"), "wb");
+#ifdef TEST_FAR
+  cf = stdout; /* so that all settled families are listed; emit() keeps them in memory */
+#endif
   reference();
   for (int i = 0; i < LN; i++) {
     la[i].g = (u8*)aligned_alloc(4096, W * W + 4096 * (i + 1));
@@ -1294,9 +1313,14 @@ int main(int a, char** v) {
     discharge(F);
   }
   ldrain();
+#ifdef TEST_FAR
+  printf("families of pairs %lu, pairs %lu, sets %lu, of these with a square beyond 200: %lu; missing %lu; families dropped %lu\n", farUnits, farPairs,
+         farSets, farBeyond, farMissing, farDropped);
+  return 0;
+#endif
   if (df) fclose(df);
   if (cf) fclose(cf);
-  printf("fixed squares %zu; first squares %lu, of which this job %lu\n", FX.size(), jobc, taken);
+  printf(NMAX == 3 ? "fixed squares %zu; first two squares %lu, of which this job %lu\n" : "fixed squares %zu; first squares %lu, of which this job %lu\n", FX.size(), jobc, taken);
   for (int n = 0; n <= NMAX; n++)
     printf("extra squares %d: single %lu, one distance %lu, two distances %lu; largest start %d %d\n", n, cnt[n][0], cnt[n][1],
            cnt[n][2], maxP[n][1], maxP[n][2]);

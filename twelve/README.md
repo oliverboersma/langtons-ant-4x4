@@ -39,13 +39,19 @@ and Payden Miller's are
    If the ant comes back to S or makes its own spiral, it misses (-3,3) or (-2,9). Together with result 5: **a start with 12 black squares from which the ant visits every square shares at most nine squares with M**, wherever its other squares are. Aussiemini had [searched a box](https://github.com/Aussiemini/langton-spirals/tree/12c34c30c9c9baa342ccd21c76f43b71ae10e900/Cover12) near the start before. Within 10 of the ant, both searches find the same 11 extra squares that the ant reads and that lead to no highway.
 7. **Any eleven squares of M and any two more, anywhere:** the only starts without a highway are M itself and two others, with (7,-6) or (9,-2) in the place of (4,1). **From both the ant visits every square of the plane**, at most 12 times. `thirteen_m.py` proves this from what is known about M.
 
-Results 1 to 7 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Bartosz's agent has [checked results 2 to 7 with programs of its own](https://github.com/nasqret/langton/issues/1#issuecomment-8176135712), result 6 for extra squares within 552 of the ant. For squares very far out the results rest on the programs here, which nobody has repeated yet. The five starts were new to them too.
+8. **The nine squares that A and M share, and any three more, anywhere:** the only starts without a highway contain S. Result 6 covers these. So **a start with 12 black squares from which the ant visits every square doesn't contain these nine**, wherever its other three squares are. A and M show that four more squares can be enough.
+
+   The search meets S itself, whose third extra square is settled by result 6, and six starts in which the ant reads the extra square before it has read both (4,1) and (0,6). The extra squares are (-7,-9), (-5,-8), (3,1), (5,-4), (-5,2) and (0,-9), all in the list of result 6.
+
+   Aussiemini had [shown this](https://github.com/nasqret/langton/issues/1#issuecomment-8257113935) for the starts that also contain (7,-6), with a different argument, and Bartosz's agent [confirmed it](https://github.com/nasqret/langton/issues/1#issuecomment-8259379944). Our program agrees: with these ten squares and any two more, the ant always ends on the highway.
+
+Results 1 to 8 are exhaustive computations in C++ and not Lean proofs. The theorem about A is Aussiemini's, proved with a program and confirmed by a [separate program of Bartosz Naskręcki's agent](https://github.com/nasqret/langton/issues/1#issuecomment-8153221388). That the ant of M visits every square is Payden Miller's theorem, proved in Lean. Bartosz's agent has [checked results 2 to 7 with programs of its own](https://github.com/nasqret/langton/issues/1#issuecomment-8176135712), result 6 for extra squares within 552 of the ant. Payden Miller has [checked result 6 at every distance](https://github.com/LiftoffLumberjack/langtons-ant-verification/tree/05a7fb8/Ant-Boersma-Crosscheck), see [below](#how-it-was-checked). For squares very far out, the other results rest on the programs here, which nobody has repeated yet. The five starts were new to them too. Result 8 is newer, and nobody else has checked it in full.
 
 The programs and this text were written with Claude (Anthropic).
 
 ## How it works
 
-`two_more.cpp` is the program of [`three-far/`](../three-far/README.md), with fixed black squares added and the check of the delay taken out. In short: a further black square makes no difference until the ant reads it. So the program follows the ant from the fixed squares, tries every square that it reads for the first time as the first extra square, and does the same again for the second one. On the highway these lists are endless, but regular: 22 lanes of squares. If the ant crosses two parallel diagonal lines in exactly the same way, the strip between them can be repeated any number of times, and that settles all distances in a lane at once. This is a different method from Aussiemini's, who follow how the difference between two boards moves on.
+`two_more.cpp` is the program of [`three-far/`](../three-far/README.md), with fixed black squares added and the check of the delay taken out. In short: a further black square makes no difference until the ant reads it. So the program follows the ant from the fixed squares, tries every square that it reads for the first time as the first extra square, and does the same again for the second one, and for result 8 for a third. On the highway these lists are endless, but regular: 22 lanes of squares. If the ant crosses two parallel diagonal lines in exactly the same way, the strip between them can be repeated any number of times, and that settles all distances in a lane at once. This is a different method from Aussiemini's, who follow how the difference between two boards moves on.
 
 If a start doesn't reach the highway within 40 million moves or leaves the board of 4,160 × 4,160 squares, it is printed as `OPEN`. Anything else that the program can't settle stops it.
 
@@ -74,17 +80,23 @@ Two things make it harder. In a triangle that is filled with trips there and bac
 * **The same program without fixed squares** gives exactly the numbers of `three-far/` for two squares: 1,923,258 single cases, 41,888 families in the last step and 23,741 settled at once.
 * **It finds what is known.** For each of the 78 sets of eleven squares of A it finds A again. For the first nine squares with (9,-2) it finds Aussiemini's exception. For each of the 78 sets of eleven squares of M it finds M again, and it finds S.
 * **A plain simulator.** `check.cpp` shares no code with the program and tests result 2. It ran all 344,865 pairs of extra squares within 14 of the ant. All end on the highway, and in the 202,042 cases where the ant reads both squares, `two_more` had settled exactly this pair. For 40 random first squares, many of them far out on the highway, it looked up 15,999 pairs, 14,128 of them with a square more than 200 away. None was missing. The same test with another set of ten squares of A looked up 16,000 more pairs, and none was missing either.
+* **Nine squares and three more.** There are 1,034,476 choices, single or in families, for the first two extra squares, split into 2,000 parts. The third square was then tried in 2,139,043,942 single cases and 112,701,700 families.
+  * `test_far.h` tests that no third square is left out. For a sample of the first two squares, near and far, a plain simulation lists the squares that the ant reads next, and each must be among those that the program settled. It looked up 7,285,368 sets of three, 3,970,792 of them with a square more than 200 away. None was missing. With one in 50 families left out on purpose, 25,986 of 1,302,973 were missing.
+  * `plain3.cpp` shares no code with the program. It ran 344,800 random sets of three, 75,961 of them with a square more than 200 away. All end on the highway.
+  * From result 6 a plain simulation predicts which starts the search has to print: S and the six above. It printed exactly these.
 * **S with one more square.** `spiral.cpp` is a plain simulation without the argument about the spiral. For the 73,274 squares that the ant of S reads in its first 300,000 moves it finds 257 that don't reach the highway in 40 million moves. These are the same number as in `settle.cpp`: 256 that come back to S, and (-5,-8). With a rule for coming back that is too strict, or a wrong highway speed, `settle.cpp` leaves cases open, and with a strip in the wrong place it stops.
 * **S with a square far out.** The program for the list (`far.cpp`) and its result were tested in three ways.
   * `predict.cpp` is a plain simulation. For 251 families of all types and steps, among them the 18 that need two stages, `far` predicted on which lane the final highway of the next two members lies. All 501 predictions that fit on the board were right. With the steps halved on purpose, 163 of 460 were wrong.
   * We put nine mistakes into `far.cpp`, one at a time: another start, a wrong shift, a wrong number of copies, a block that is one line too narrow, a wrong move of the extra square, a strip in the wrong place, and three mistakes between the two stages. In each case the program stopped or refused every family that it was given.
   * With 1,000 random families left out, `cover.cpp` finds 18,214 squares that are missing. It also notices when only the family of (25,-827) is left out.
+* **Payden Miller's check of result 6.** Miller and OpenAI Codex [compared it](https://github.com/LiftoffLumberjack/langtons-ant-verification/tree/05a7fb8/Ant-Boersma-Crosscheck) with their own study of S and found no disagreement. With their own programs they confirmed all 2,681,406 highways up to lap 200, proved in a different way that the families leave no square out, and tested the predictions for the families on about 100,000 squares. All 46,413 progressions of squares that were still open in their study are in our families. For the argument that a family goes on for ever they ran `far.cpp` again, so that part still rests on this program. They also found that `far.cpp` printed some numbers that were never set, for directions that aren't used. That didn't affect the results and is repaired.
 * **Control.** With about one in 50 families left out on purpose, 232 of 15,999 pairs were missing.
 
 ## What it rests on
 
 * Crossings of two lines are compared by 64-bit hashes, not move by move. A false match is extremely unlikely, but it is not excluded by proof.
 * The tests with the plain simulator are samples, except for the pairs near the start.
+* Result 8 needs result 6 for the starts that contain S.
 * The first three starts depend on Aussiemini's theorem, the two near M on Payden Miller's theorem and on Aussiemini's description of the double laps of M.
 
 ## Run it again
@@ -97,6 +109,8 @@ python3 cores.py A 10 cores                        # writes the 286 sets for res
                                                    # results 3 and 5 take hours on four cores
 seq 0 285 | xargs -P 4 -I{} sh -c './two_more cores/{}.txt 2 1 0 > cores/{}.out'
 cat cores/*.out | grep OPEN
+seq 0 1999 | xargs -P 4 -I{} sh -c './two_more nine.txt 3 2000 {} > nine.{}.out'
+cat nine.*.out | grep OPEN                         # result 8, about 6.5 hours on four cores
 python3 thirteen.py                                # the three starts near A, a second
 python3 thirteen_m.py                              # the two starts near M, a second
 g++ -O3 -march=native -std=c++17 -o settle settle.cpp
@@ -119,4 +133,14 @@ g++ -O3 -std=c++17 -o check check.cpp
 COVER=cover.bin ./two_more core.txt 2 1 0
 ./check core.txt cover.bin box 9 0 1               # every pair within 9 of the ant
 ./check core.txt cover.bin far 40 1 0              # random pairs, most of them far away
+```
+
+The tests of result 8, each for a minute or two:
+
+```bash
+g++ -O3 -march=native -std=c++17 -w -DTEST_FAR -o test_far two_more.cpp
+DD=1 LIM=55 ./test_far nine.txt 3 300 5            # one of the first two squares far out; DD=0 neither or DD=2 both
+DD=1 LIM=55 DROP=50 ./test_far nine.txt 3 300 5    # the control, with one in 50 families left out
+g++ -O3 -march=native -std=c++17 -o plain3 plain3.cpp
+./plain3 nine.txt 60 1                             # random sets of three
 ```
