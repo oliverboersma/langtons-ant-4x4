@@ -39,7 +39,7 @@ and Payden Miller's are
    If the ant comes back to S or makes its own spiral, it misses (-3,3) or (-2,9). Together with result 5: **a start with 12 black squares from which the ant visits every square shares at most nine squares with M**, wherever its other squares are. Aussiemini had [searched a box](https://github.com/Aussiemini/langton-spirals/tree/12c34c30c9c9baa342ccd21c76f43b71ae10e900/Cover12) near the start before. Within 10 of the ant, both searches find the same 11 extra squares that the ant reads and that lead to no highway.
 7. **Any eleven squares of M and any two more, anywhere:** the only starts without a highway are M itself and two others, with (7,-6) or (9,-2) in the place of (4,1). **From both the ant visits every square of the plane**, at most 12 times. `thirteen_m.py` proves this from what is known about M.
 
-8. *(Draft: the last parts of this search are still running.)* **The nine squares that A and M share, and any three more, anywhere:** the only starts without a highway contain S. Result 6 covers these. So **a start with 12 black squares from which the ant visits every square doesn't contain these nine**, wherever its other three squares are. A and M show that four more squares can be enough.
+8. **The nine squares that A and M share, and any three more, anywhere:** the only starts without a highway contain S. Result 6 covers these. So **a start with 12 black squares from which the ant visits every square doesn't contain these nine**, wherever its other three squares are. A and M show that four more squares can be enough.
 
    The search meets S itself, whose third extra square is settled by result 6, and six starts in which the ant reads the extra square before it has read both (4,1) and (0,6). The extra squares are (-7,-9), (-5,-8), (3,1), (5,-4), (-5,2) and (0,-9), all in the list of result 6.
 
@@ -80,7 +80,7 @@ Two things make it harder. In a triangle that is filled with trips there and bac
 * **The same program without fixed squares** gives exactly the numbers of `three-far/` for two squares: 1,923,258 single cases, 41,888 families in the last step and 23,741 settled at once.
 * **It finds what is known.** For each of the 78 sets of eleven squares of A it finds A again. For the first nine squares with (9,-2) it finds Aussiemini's exception. For each of the 78 sets of eleven squares of M it finds M again, and it finds S.
 * **A plain simulator.** `check.cpp` shares no code with the program and tests result 2. It ran all 344,865 pairs of extra squares within 14 of the ant. All end on the highway, and in the 202,042 cases where the ant reads both squares, `two_more` had settled exactly this pair. For 40 random first squares, many of them far out on the highway, it looked up 15,999 pairs, 14,128 of them with a square more than 200 away. None was missing. The same test with another set of ten squares of A looked up 16,000 more pairs, and none was missing either.
-* **Nine squares and three more.** There are 1,034,476 choices, single or in families, for the first two extra squares, split into 2,000 parts. The third square was then tried in @@SINGLE@@ single cases and @@FAM@@ families.
+* **Nine squares and three more.** There are 1,034,476 choices, single or in families, for the first two extra squares, split into 2,000 parts. The third square was then tried in 2,139,043,942 single cases and 112,701,700 families.
   * `test_far.h` tests that no third square is left out. For a sample of the first two squares, near and far, a plain simulation lists the squares that the ant reads next, and each must be among those that the program settled. It looked up 7,285,368 sets of three, 3,970,792 of them with a square more than 200 away. None was missing. With one in 50 families left out on purpose, 25,986 of 1,302,973 were missing.
   * `plain3.cpp` shares no code with the program. It ran 344,800 random sets of three, 75,961 of them with a square more than 200 away. All end on the highway.
   * From result 6 a plain simulation predicts which starts the search has to print: S and the six above. It printed exactly these.
@@ -110,7 +110,7 @@ python3 cores.py A 10 cores                        # writes the 286 sets for res
 seq 0 285 | xargs -P 4 -I{} sh -c './two_more cores/{}.txt 2 1 0 > cores/{}.out'
 cat cores/*.out | grep OPEN
 seq 0 1999 | xargs -P 4 -I{} sh -c './two_more nine.txt 3 2000 {} > nine.{}.out'
-cat nine.*.out | grep OPEN                         # result 8, @@HOURS@@ hours on four cores
+cat nine.*.out | grep OPEN                         # result 8, about 6.5 hours on four cores
 python3 thirteen.py                                # the three starts near A, a second
 python3 thirteen_m.py                              # the two starts near M, a second
 g++ -O3 -march=native -std=c++17 -o settle settle.cpp
