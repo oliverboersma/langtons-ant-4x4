@@ -1,6 +1,6 @@
-# Eight black squares near the known starts with nine
+# Eight black squares near the known starts with nine, and eleven near Cai's twelve
 
-How few black squares are enough to keep Langton's ant off the highway? The smallest known starts have nine, and up to four are never enough. So [the answer is between 5 and 9](https://nasqret.github.io/langton/). This folder looks for a start with eight black squares near the seven known starts with nine.
+How few black squares are enough to keep Langton's ant off the highway? The smallest known starts have nine, and up to four are never enough. So [the answer is between 5 and 9](https://nasqret.github.io/langton/). This folder looks for a start with eight black squares near the seven known starts with nine. It also settles the open question about Peiyuan Cai's start with twelve: [what happens if three of its squares are taken away and two are added?](#peiyuan-cais-twelve-squares)
 
 The ant starts at (0, 0) and faces north, x grows to the east and y to the north. White: turn right, black: turn left. The known starts with nine (`nines.txt`) are
 
@@ -23,7 +23,7 @@ Here the ant always starts at (0, 0) and faces north. If a start is moved or tur
 
 This doesn't show that eight squares aren't enough. It only shows that such a start, if there is one, isn't close to one that we know.
 
-Results 1 and 2 are exhaustive computations in C++ and not Lean proofs. Nobody else has checked them yet.
+Results 1 to 4 are exhaustive computations in C++ and not Lean proofs. Nobody else has checked them yet.
 
 ### What was known
 
@@ -32,23 +32,47 @@ Results 1 and 2 are exhaustive computations in C++ and not Lean proofs. Nobody e
 * Henrique Balieiro [searched](https://github.com/henriquebalieiro/langton-ant-10-squares/blob/0f800d63a9d4305bd7c0290d707642234ae13b97/searches/README.md) in the same way from the first four squares of many known starts.
 * Kenichi Osaki ran all starts with up to nine squares in small boxes around the ant.
 
+## Peiyuan Cai's twelve squares
+
+[Cai's start](https://github.com/Peiyuan-Cai/langton-ant-spiral-12) was the first with twelve black squares that avoids the highway:
+
+    (-2,1) (1,9) (1,11) (2,-11) (2,-3) (2,0) (2,11) (3,-10) (4,10) (9,-2) (9,4) (11,-1)
+
+3. **Take away any three of these squares and add up to two others, anywhere on the plane:** the ant always ends on the highway. So **a start with at most eleven black squares that avoids the highway shares at most eight squares with Cai's.** This was open.
+4. **Take away any two and add up to two others, anywhere:** the only starts without a highway are Cai's and seven others, all published by [offroad-ant](https://github.com/gtjmpaamgdgtpdj/langton-ant-97/blob/29acc9d28a57d60777e49ed20ca3408441240432/README.md#notes-that-may-help) (`twelves.txt`). So any other start with twelve that avoids the highway shares at most nine squares with Cai's.
+
+   | Without | With |
+   |---|---|
+   | (2,-11) | (2,7) |
+   | (11,-1) | (16,-3) |
+   | (1,11) (2,11) | (1,21) (2,16) |
+   | (1,11) (2,11) | (2,16) (6,22) |
+   | (1,11) (2,11) | (2,16) (10,20) |
+   | (2,-11) (3,-10) | (4,-12) (5,-12) |
+   | (2,11) (4,10) | (3,12) (4,11) |
+
+Again the ant starts at (0, 0) and faces north. It was known that taking two away and adding one, or three and one, always leads to the highway. For three away and two added, Baris Ari had proved it for [two](https://github.com/barislabs/langtons-ant-highway-certificates/tree/main/window) [large groups](https://github.com/barislabs/langtons-ant-highway-certificates/blob/main/pairs/README.md) of starts, in which both new squares lie far out on the highway.
+
 ## How it works
 
-The seven starts have 505 different sets of six squares and 232 different sets of seven. For each of them [`two_more.cpp`](../twelve/two_more.cpp) from `twelve/` tries every two further squares. A square makes no difference until the ant reads it, so the program only has to try the squares that the ant reads. On the highway these go on for ever, but regularly, and it settles all distances in a lane at once. See [there](../twelve/README.md#how-it-works) for the method, its checks and [what it rests on](../twelve/README.md#what-it-rests-on).
+The seven starts have 505 different sets of six squares and 232 different sets of seven. Cai's start has 220 sets of nine squares and 66 of ten. For each of them [`two_more.cpp`](../twelve/two_more.cpp) from `twelve/` tries every two further squares. A square makes no difference until the ant reads it, so the program only has to try the squares that the ant reads. On the highway these go on for ever, but regularly, and it settles all distances in a lane at once. See [there](../twelve/README.md#how-it-works) for the method, its checks and [what it rests on](../twelve/README.md#what-it-rests-on).
 
 | | Sets | Last square: single cases | Last square: families | Time on one core |
 |---|---|---|---|---|
 | Six squares and two more | 505 | 550,245,794 | 12,077,648 | 4.1 hours |
 | Seven squares and two more | 232 | 241,462,938 | 5,354,096 | 1.8 hours |
+| Nine squares of Cai's start and two more | 220 | 290,495,827 | 6,197,730 | 2.2 hours |
+| Ten squares of Cai's start and two more | 66 | 93,718,297 | 2,005,366 | 0.8 hours |
 
 ## How it was checked
 
-* **It finds what is known.** Each of the seven starts contains 36 sets of seven squares. The search found each start from all 36, and nothing else.
-* **A plain simulator with random squares.** `plain2.cpp` shares no code with the search. For each of the 505 sets of six it ran 3,000 random pairs of extra squares, 1,515,000 in total, 107,662 of them with a square more than 200 away. All end on the highway. So do 278,400 random pairs for the sets of seven.
+* **It finds what is known.** Each of the seven starts contains 36 sets of seven squares. The search found each start from all 36, and nothing else. Of the published starts with twelve, eight share ten or more squares with Cai's, counting Cai's own. The search found each of them from every set of ten that it contains (66, 11 or 1), and nothing else.
+* **A plain simulator with random squares.** `plain2.cpp` shares no code with the search. For each of the 505 sets of six it ran 3,000 random pairs of extra squares, 1,515,000 in total, 107,662 of them with a square more than 200 away. All end on the highway. So do 278,400 random pairs for the sets of seven, 660,000 for the 220 sets of nine, and 396,000 for the 66 sets of ten.
 * **Is a pair left out?** For seven of the 505 sets, [`check.cpp`](../twelve/check.cpp) from `twelve/` compared the pairs that the search settled with a plain simulator.
   * It ran all 442,332 pairs within 9 of the ant. All end on the highway, and in the 282,601 cases where the ant reads both squares, the search had settled exactly this pair.
   * It looked up 111,999 pairs with random first squares, 100,607 of them with a square more than 200 away. None was missing.
   * As a control, about one in 50 families was left out on purpose for one of the sets. Then 217 of 16,000 pairs were missing.
+  * The same comparison for two of the 220 sets of nine: 126,381 pairs within 9 of the ant, 93,140 of them with both squares read, and 32,000 random pairs. None was missing.
 
 ## Run it again
 
@@ -56,15 +80,20 @@ The seven starts have 505 different sets of six squares and 232 different sets o
 g++ -O3 -march=native -std=c++17 -w -o two_more ../twelve/two_more.cpp
 python3 sets.py 6 six                              # six/0.txt to six/504.txt
 python3 sets.py 7 seven                            # seven/0.txt to seven/231.txt
-ls six/*.txt seven/*.txt | sed 's/.txt$//' | xargs -P 4 -I{} sh -c './two_more {}.txt 2 1 0 > {}.out'
-                                                   # about 1.5 hours on four cores
+python3 sets.py 9 cai9 Cai                         # cai9/0.txt to cai9/219.txt
+python3 sets.py 10 cai10 Cai                       # cai10/0.txt to cai10/65.txt
+ls six/*.txt seven/*.txt cai*/*.txt | sed 's/.txt$//' | xargs -P 4 -I{} sh -c './two_more {}.txt 2 1 0 > {}.out'
+                                                   # about 2.5 hours on four cores
 python3 total.py six                               # result 1
 python3 total.py seven                             # result 2
+python3 total.py cai9                              # result 3
+python3 total.py cai10                             # result 4
 
 g++ -O3 -march=native -std=c++17 -o plain2 plain2.cpp
-./plain2 100 30 1 six 0 505 1                      # the random pairs, a few minutes
+./plain2 100 30 1 six 0 505 1                      # the random pairs, a few minutes; cai9 0 220 1 for the others
 g++ -O3 -std=c++17 -o check ../twelve/check.cpp
-COVER=cover.bin ./two_more six/77.txt 2 1 0        # one of the sets that were compared; the others were 3, 140, 200, 260, 390 and 480
+COVER=cover.bin ./two_more six/77.txt 2 1 0        # one of the sets that were compared; the others were 3, 140, 200, 260, 390 and 480,
+                                                   # and cai9/7.txt and cai9/150.txt
 ./check six/77.txt cover.bin box 9 0 1
 ./check six/77.txt cover.bin far 40 1 0            # 50 instead of the last 0 is the control
 ```

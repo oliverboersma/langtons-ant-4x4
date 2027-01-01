@@ -4,9 +4,10 @@ import glob
 import re
 import sys
 from collections import Counter
-from sets import nines
+from sets import known
 
-folder, known, found = sys.argv[1], {s: n for n, s in nines()}, Counter()
+folder, found = sys.argv[1], Counter()
+names = {s: n for file in ('nines.txt', 'twelves.txt') for n, s in known(file)}
 cases = families = sets = 0
 for name in glob.glob(folder + '/*.txt'):
     fixed = {tuple(map(int, line.split())) for line in open(name)}
@@ -18,6 +19,6 @@ for name in glob.glob(folder + '/*.txt'):
     m = re.search(r'^last square: single (\d+),.* families (\d+),', text, re.M)
     sets, cases, families = sets + 1, cases + int(m[1]), families + int(m[2])
 print(f'{sets} sets; last square: {cases} single cases, {families} families; starts without a highway: {len(found)}')
-for s, n in sorted(found.items(), key=lambda e: known.get(e[0], '')):
-    print(known.get(s, 'NEW'), f'({len(s)} squares), found from {n} sets, a part of', sum(fixed <= s for fixed in
+for s, n in sorted(found.items(), key=lambda e: names.get(e[0], '')):
+    print(names.get(s, 'NEW'), f'({len(s)} squares), found from {n} sets, a part of', sum(fixed <= s for fixed in
           ({tuple(map(int, line.split())) for line in open(f)} for f in glob.glob(folder + '/*.txt'))), 'sets:', *sorted(s))
