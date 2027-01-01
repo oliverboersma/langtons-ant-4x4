@@ -7,7 +7,7 @@ from collections import Counter
 from sets import known
 
 folder, found = sys.argv[1], Counter()
-names = {s: n for file in ('nines.txt', 'twelves.txt') for n, s in known(file)}
+names = {s: n for file in ('nines.txt', 'tens.txt', 'twelves.txt') for n, s in known(file)}
 cases = families = sets = 0
 for name in glob.glob(folder + '/*.txt'):
     fixed = {tuple(map(int, line.split())) for line in open(name)}

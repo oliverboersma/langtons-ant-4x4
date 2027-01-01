@@ -2,7 +2,9 @@
     python3 sets.py 6 six        for the seven starts with nine black squares: six/0.txt, six/1.txt, ..., 505 sets
     python3 sets.py 7 seven      232 sets
     python3 sets.py 9 cai9 Cai   for Peiyuan Cai's start with twelve: 220 sets
-    python3 sets.py 10 cai10 Cai 66 sets"""
+    python3 sets.py 10 cai10 Cai 66 sets
+    python3 sets.py 6 ten6 tens  for the 21 starts with ten: 3,234 sets
+    python3 sets.py 8 ten8 tens  831 sets"""
 import os
 import sys
 from itertools import combinations
@@ -17,7 +19,8 @@ def known(file):
 
 if __name__ == '__main__':
     k, folder = int(sys.argv[1]), sys.argv[2]
-    starts = [s for n, s in known('twelves.txt') if n == sys.argv[3]] if len(sys.argv) > 3 else [s for _, s in known('nines.txt')]
+    which = sys.argv[3] if len(sys.argv) > 3 else 'nines'
+    starts = [s for n, s in known('twelves.txt' if which == 'Cai' else which + '.txt') if which in (n, 'nines', 'tens')]
     sets = sorted({c for s in starts for c in combinations(sorted(s), k)})
     os.makedirs(folder, exist_ok=True)
     for i, c in enumerate(sets):
