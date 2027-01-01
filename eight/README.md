@@ -59,6 +59,35 @@ Bartosz Naskręcki's page [lists](https://github.com/nasqret/langton/blob/a46a52
 
 5. **Keep any six squares of one of these starts and add up to two more, anywhere on the plane:** the ant always ends on the highway. So **a start with at most eight black squares that avoids the highway shares at most five squares with each of the 21 too.**
 
+### New starts with ten squares
+
+The search with eight squares of a known start and two others also found starts with ten squares that are not in the list (`new.txt`). The search isn't finished yet.
+
+| Name | Black squares |
+|---|---|
+| new10_1 | (-2,1) (3,4) (3,8) (4,4) (4,7) (4,8) (5,5) (5,8) (6,11) (7,11) |
+| new10_2 | (-2,1) (3,4) (3,8) (3,14) (4,4) (4,7) (4,8) (4,11) (5,5) (5,8) |
+| new10_3 | (-2,1) (2,7) (3,4) (4,4) (4,7) (5,5) (5,8) (5,10) (5,11) (6,11) |
+| new10_4 | (-2,1) (2,7) (3,4) (4,4) (4,7) (4,12) (5,5) (5,8) (5,10) (5,12) |
+
+None of them contains one of the seven starts with nine, and all ten squares are needed: without any one of them, the ant reaches the highway.
+
+## Why the new starts never reach the highway
+
+`spiral.py` proves it with a finite check, the same way as for the known starts. From some move on, the ant walks around in a growing square spiral. It goes around twice before the pattern repeats (a double lap). Each side is a word of 32 turns that carries the ant 4 squares straight on, repeated again and again, and the corners are fixed words. In each double lap some sides have one or more repetitions more than in the one before.
+
+Let f be the map that leaves a central band of columns and of rows in place and moves everything outside 4 squares towards it. The program checks that
+
+1. the ant walks double laps 0 and 1 as the pattern says,
+2. the double laps start in the same direction and at equal distances from each other,
+3. each turn of the pattern happens in double lap 1 exactly on the squares that f takes to its squares in double lap 0,
+4. a square z has the same colour before double lap 1 as f(z) had before double lap 0, except for finitely many squares; and no matter how often f is applied to these, they never land on a square that is read in double lap 0,
+5. the first side gets longer every time, and a turn that breaks its pattern follows.
+
+Then the same holds for every later double lap. By 1 to 3, the squares of each turn in double lap m+1 are those that f takes to its squares in double lap m. So z is read as often as f(z) was, by the same turns in the same order. It starts with the same colour, so the turns are the same too. The exceptions from 4 stay the same squares, and they are never read. By 5, the turns never become periodic: if they did, a side longer than the period and 32 more turns would go on for ever. So the ant never reaches a highway of any period.
+
+This is Benjamin Gundersen's folding induction in [offroad-ant's](https://github.com/gtjmpaamgdgtpdj/langton-ant-97) form with double laps, which Peiyuan Cai and [Bartosz Naskręcki](https://github.com/nasqret/langton/blob/a46a528/tools/fold.py) explain. The program is new and shares no code with theirs. It proves all 7 + 21 + 8 known starts in this folder as well. It refuses the 40 starts that are left when one square is taken away from a new one (they reach the highway), and 32 starts with an extra square far out that the spiral only meets later.
+
 ## How it works
 
 The seven starts with nine have 505 different sets of six squares and 232 different sets of seven. Cai's start has 220 sets of nine squares and 66 of ten. The 21 starts with ten have 3,234 different sets of six and 831 of eight. For each of them [`two_more.cpp`](../twelve/two_more.cpp) from `twelve/` tries every two further squares. A square makes no difference until the ant reads it, so the program only has to try the squares that the ant reads. On the highway these go on for ever, but regularly, and it settles all distances in a lane at once. See [there](../twelve/README.md#how-it-works) for the method, its checks and [what it rests on](../twelve/README.md#what-it-rests-on).
