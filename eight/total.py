@@ -12,7 +12,8 @@ cases = families = sets = 0
 for name in glob.glob(folder + '/*.txt'):
     fixed = {tuple(map(int, line.split())) for line in open(name)}
     text = open(name[:-3] + 'out').read()
-    starts = re.findall(r'^OPEN: fixed squares and (.*), \d+ moves', text, re.M)
+    # a start with fewer squares is printed too, and then not continued
+    starts = re.findall(r'^OPEN: fixed squares and (.*)(?:, \d+ moves|: no highway, further squares not tried)$', text, re.M)
     assert int(re.search(r'^open (\d+)$', text, re.M)[1]) == len(starts) == text.count('OPEN'), name
     for s in starts:
         found[frozenset(fixed | {tuple(map(int, p)) for p in re.findall(r'\((-?\d+),(-?\d+)\)', s)})] += 1
@@ -20,5 +21,6 @@ for name in glob.glob(folder + '/*.txt'):
     sets, cases, families = sets + 1, cases + int(m[1]), families + int(m[2])
 print(f'{sets} sets; last square: {cases} single cases, {families} families; starts without a highway: {len(found)}')
 for s, n in sorted(found.items(), key=lambda e: names.get(e[0], '')):
-    print(names.get(s, 'NEW'), f'({len(s)} squares), found from {n} sets, a part of', sum(fixed <= s for fixed in
+    smaller = [n for k, n in names.items() if k < s]
+    print(names.get(s, 'contains ' + ' '.join(smaller) if smaller else 'NEW'), f'({len(s)} squares), found from {n} sets, a part of', sum(fixed <= s for fixed in
           ({tuple(map(int, line.split())) for line in open(f)} for f in glob.glob(folder + '/*.txt'))), 'sets:', *sorted(s))
